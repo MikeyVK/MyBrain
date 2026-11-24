@@ -2,9 +2,11 @@
 
 # Storage, registration and synchronization: research starting point
 
-**Status:** Draft — research dialogue starting point  
-**Version:** 0.1  
-**Last Updated:** 2026-11-23
+**Status:** Draft — research dialogue starting point
+
+**Version:** 0.2
+
+**Last Updated:** 2026-11-24
 
 ## Purpose and Scope
 
@@ -33,11 +35,19 @@ Storage and synchronization proposals address different responsibilities. Their 
 | Content independence | [P40](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p40-content-independent-core-behavior) requires versioned definitions to govern meaning and policy, with earlier outcomes attributable to the version used; storage and transport preserve versions and references. |
 | Owner control | The issue requires a hold before first content transfer, explicit connected scope, integrated wizard and separate sync/registration choices. Issue 9 records bounded reusable rules, device and group scope, offline reconciliation and count-and-size bulk safeguards. A visible candidate or synchronization alone is not MyBrain admission. |
 
+### Owner decision: registration and synchronization
+
+The [issue 17 owner decision](https://github.com/MikeyVK/MyBrain/issues/17#issuecomment-7123912123) establishes these behavioral boundaries:
+
+- When offline, locally queue the requested registration. Show **Registered** only after the MyBrain register confirms the durable reference; local queuing or submission alone does not confirm registration. The content may permanently remain on the device.
+- Synchronization is independent per destination and version. A local-only policy is distinct from synchronization queued for a destination.
+- Automatic handling of an acknowledgement lost after submission remains a discussion question; no automatic recovery behavior is decided here.
+
 ### Synthetic dialogue example, not an observed execution
 
 A new file notes.txt containing synthetic bytes “hello” appears in an explicitly connected Windows folder. Before content transfer, the wizard must show the file, destination and applicable policy, and hold it pending an authorized action. The owner may choose synchronization only: once placement is verified, the location view can show the NAS copy and observation freshness; no registration follows merely from that copy. Or the owner may also authorize registration: a receipt must distinguish requested, pending and confirmed work, and link the source and admitted version to retrievable exact bytes when that custody guarantee applies. An observed candidate does not prove authorization or completed registration.
 
-If the file changes to “hello again”, distinguish a new observation and pending transfer from verified placement and, if authorized, a subsequent source version. What establishes continuity and supplies historic bytes remains open. If registration succeeds but its acknowledgement is lost, a restart and retry must recover the original outcome without a duplicate source when recognition is justified; until recovery the UI must show uncertainty rather than success. Replay identity, completion evidence and insufficient identity evidence remain design questions, not proven behavior.
+If the file changes to “hello again”, distinguish a new observation and pending transfer from verified placement and, if authorized, a subsequent source version. What establishes continuity and supplies historic bytes remains open. If registration succeeds but its acknowledgement is lost after submission, the outcome remains uncertain until the register confirms the durable reference; the UI must not show Registered before that confirmation. Whether and how automatic handling recovers the outcome remains a discussion question. Replay identity, completion evidence, duplicate avoidance and insufficient identity evidence remain design questions, not proven behavior.
 
 A small synthetic structured record containing the number 5 can be registered without knowing its meaning. Under definition v1 “at least 4” an external contract consumer would match; under v2 “at least 6” it would not. Storage must retain both definitions and the reference to v1 for an earlier result; applying meaning is outside this release. This is a P40 oracle, not implemented behavior.
 
@@ -51,7 +61,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 - What proves a pre-transfer hold across supported entry paths and verified NAS placement?
 - How do retained content and reference-only custody differ in availability, integrity and historical-byte retrieval when the target changes or disappears?
-- Which identity and receipt guarantees permit idempotent replay after a lost acknowledgement or restart, and what happens when evidence is insufficient?
+- Should handling of an acknowledgement lost after submission be automatic, which identity and receipt guarantees would support replay without a duplicate source, and what happens when evidence is insufficient?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
 - What compatibility and migration strategy fits synchronization, registration, retrieval and custody, including consumer impact and recovery costs?
 - How will required components and dependencies satisfy open-source and owner-sovereignty requirements on Windows and NAS hosts?
@@ -83,3 +93,4 @@ A later reviewed architecture can explain authorization, verified placement, reg
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
 | 0.1 | 2026-11-23 | Codex (@imp researcher) | Establish the issue 17 research dialogue and open boundaries. |
+| 0.2 | 2026-11-24 | Codex (@imp researcher) | Record the owner decision on offline registration and independent synchronization; retain lost-acknowledgement automation as an open question. |
