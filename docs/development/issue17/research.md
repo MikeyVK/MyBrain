@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.28
+**Version:** 0.29
 
 **Last Updated:** 2026-11-26
 
@@ -140,6 +140,12 @@ With centrally managed rules, a thin client still needs its effective scoped rul
 
 Directory enumeration observes entries over time. A name can change between observation and transfer. Access errors or disconnection leave a scan partial, and a watcher can lose detailed notifications. Re-enumerating the authorized scope can restore a current view. Neither a missing entry in a partial scan nor silence from an offline device proves deletion. History can show a gap without inventing the events in it. [FindFirstFileExW](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfileexw) and [ReadDirectoryChangesW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw)
 
+### Owner decision on free space at the NAS
+
+In the first release the owner can set how much free space MyBrain must leave on the NAS. Before admitting an upload, MyBrain accounts for the additional space it will need and the space still needed by other uploads it has admitted. If admitting the upload would leave less than the configured minimum, it remains visibly **Waiting for space on the NAS**. An upload that leaves exactly the minimum is eligible if the other checks pass.
+
+For example, suppose the NAS has 35 GB free and the owner chose a 20 GB minimum. With no competing admissions, an upload needing another 20 GB waits because only 15 GB would remain. One needing 15 GB leaves the required 20 GB and can proceed. These figures illustrate the rule. Other NAS services can consume space independently. Waiting preserves confirmed versions, and the Windows setting for local offline downloads continues to govern that device's own storage. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
 ### Owner decisions on interrupted uploads and changes during transfer
 
 A laptop is uploading an 8 GB video to its authorized NAS destination when the connection briefly drops. The NAS has already received 6 GB. On reconnection the contents are unchanged, the same source and destination remain authorized under the effective policy, and the NAS can verify that those 6 GB belong to this upload of these contents. MyBrain must automatically resume by sending only the remaining 2 GB. The owner does not need to confirm again. Until the authorized upload completes, the partial contents provide no confirmed or recoverable source version. Completion confirms one version. If only the final reply was lost, the client recovers the existing confirmation under the earlier decision. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
@@ -166,7 +172,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Should MyBrain keep a minimum amount of space free when admitting uploads to a shared NAS?** Suppose the NAS has 35 GB free and a permitted upload needs another 20 GB, leaving 15 GB. Should the owner be able to set a minimum, for example 20 GB, below which MyBrain holds the upload to leave room for other NAS services? Or may MyBrain proceed whenever the upload itself fits? The figures are illustrative. A minimum would govern MyBrain's own admissions only. Other services could still consume that space. Both options preserve confirmed versions. The separate Windows space preference continues to govern local offline downloads.
+- **Which upload should go first when two ready files compete for the same NAS space?** On reconnect, 35 GB is free and the owner wants MyBrain to leave 20 GB, so 15 GB is available for uploads. Two authorized requests are ready. The older one needs 12 GB for a project file and the newer one needs 5 GB for a single archive file. Each fits on its own. Should the oldest eligible request go first, leaving the archive waiting, or should the smallest eligible file go first, leaving the project file waiting? Choosing smaller files first can repeatedly postpone a large file when new small files arrive. This choice concerns competition for the same capacity. Demonstrably independent work may continue under the existing rule. [Issue 9 decision D28](../issue9/synchronization-policy-and-probe-contract.md#policy-resolutions-accepted-on-2026-11-08)
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
@@ -176,7 +182,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on how available NAS space should affect admission of uploads, the evidence for verifying received contents, reconciliation after restart and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on which eligible upload should go first when NAS capacity is scarce, the evidence for verifying received contents, reconciliation after restart and confirmation recovery.
 
 ## Expected Results
 
@@ -228,3 +234,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.26 | 2026-11-26 | Codex (@imp researcher) | Allow automatic cleanup of temporary upload data after prolonged inactivity, with the interval deferred. Ask which export should finish when a file changes during an active upload. |
 | 0.27 | 2026-11-26 | Codex (@imp researcher) | Record upload without a client snapshot and abandonment of an incomplete attempt when the file contents change. Ask when to retry a frequently changing file. |
 | 0.28 | 2026-11-26 | Codex (@imp researcher) | Record bounded per-file back-off for repeated uploads invalidated by edits, with a reset after success. Ask whether MyBrain should leave a minimum amount of free space on a shared NAS. |
+| 0.29 | 2026-11-26 | Codex (@imp researcher) | Record the owner-set minimum free space for NAS uploads, including concurrent admissions. Ask which eligible upload should go first when only one fits. |
