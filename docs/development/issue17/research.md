@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.7
+**Version:** 0.8
 
 **Last Updated:** 2026-11-26
 
@@ -29,7 +29,7 @@ Storage and synchronization proposals address different responsibilities. Their 
 
 | Boundary | Owner direction and limits |
 | --- | --- |
-| Admitted original | [P03](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p03-preserve-the-admitted-original) requires preservation as received without silent loss, subject to explicit destruction. Under [P34](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p34-universal-registrability-without-prior-understanding), preserving a reference alone does not establish target preservation, integrity or availability. Historical-byte guarantees need evidence for each custody choice. |
+| Admitted original | [P03](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p03-preserve-the-admitted-original) requires preservation as received without silent loss, subject to explicit destruction. Under [P34](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p34-universal-registrability-without-prior-understanding), preserving a reference alone does not establish target preservation, integrity or availability. Exact recovery of synchronized file contents rests on the retained server versions. |
 | Intake and recognition | [P18](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p18-explicit-intake-behavior-and-observable-completeness) separates observation, receipt and complete storage; completeness is relative to authorized scope. [P22](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p22-explicit-contracts-justify-recognition) requires versioned recognition evidence: identity, unchanged content and completed capture differ. Exactly-once delivery is not guaranteed. |
 | Registration | P34 requires generic registrability without understanding or a predetermined source class, not blanket authorization. A supplied semantic classification is content, not registration metadata; distinguish technical observations, supplied claims and semantic judgments. [P38](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p38-lifecycle-metadata-stays-with-the-source-registration) keeps lifecycle metadata and staging on the same registration. Observation alone does not authorize registration. |
 | Content independence | [P40](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p40-content-independent-core-behavior) requires versioned definitions to govern meaning and policy, with earlier outcomes attributable to the version used; storage and transport preserve versions and references. |
@@ -42,7 +42,7 @@ The owner has settled three outcomes for files in scope. [Issue 17 expected beha
 | Owner action | What MyBrain can confirm |
 | --- | --- |
 | Index the file | Its observed location, time and permitted metadata can appear in the overview. Indexing alone creates no source registration or restorable content version. |
-| Register the reference | The single v1 register confirms the reference as a source. Its target can stay on the device and may change or become unavailable. |
+| Register the reference | The single v1 register confirms the locator and its registration context. If the recorded locator is updated, its history shows which address was recorded at each time. The reference contains no target bytes or evidence of a target content version. It cannot establish whether the target existed, still exists, was lost, is reachable now, or has changed or stayed the same. |
 | Synchronize the content to the MyBrain server | The first completed authorized synchronization registers the source. If the register already recognizes a confirmed reference to the same source, the version belongs to that registration. Every completed content version remains exactly recoverable from the server after later edits and while the client is offline. The server may reuse previously stored data. Intermediate client edits that never completed synchronization have no server recovery guarantee. |
 
 The earlier decisions on offline requests, destinations and confirmation still apply. [Issue 17 offline registration decision](https://github.com/MikeyVK/MyBrain/issues/17#issuecomment-7123912123)
@@ -84,7 +84,7 @@ The quantities below describe synthetic workloads. Counts refer to distinct file
 | --- | --- | --- |
 | **A project with 12 working files and 40,000 generated files in `build`.** Consider a discovery exclusion for `build` and an approved rule to synchronize the 12 previously unregistered working files to the MyBrain server on the NAS. | The laptop sees the `build` folder name and can skip descent. It can report the 12 eligible files and their combined size. The client has no observed count for the skipped folder. Within the rule's approved bulk conditions, the copy can proceed without another click. | One rule can explain the excluded branch. The shared overview can hold 12 laptop locations and, after verification, 12 NAS locations. Completing all 12 first synchronizations registers 12 sources with one recoverable version each. The excluded subtree contributes zero new registrations through this operation. Per-child records in logs or history would reconstruct the excluded inventory. |
 | **Import 240 photos of 5 MB each across two folders.** The owner selects six previously unregistered photos for synchronization to the MyBrain server. | A summary of both folders gives 240 files and 1,200 MB. During local selection, names can stay on the laptop. Sharing a detailed list discloses 240 names. The selected files account for 30 MB of source content to copy. Sending thumbnails would disclose image content as well. | One summary can inform the decision. Within the D32 shared overview, another device could browse 240 last-known locations. Completing those six synchronizations gives six NAS locations, six sources and six recoverable first versions. The other 234 photos remain index entries unless separately admitted. A permanent summary-only view would narrow that default. |
-| **Keep a reference to a manual on a removable drive.** | The client can send the authorized drive and file reference with the request. A content hash, if needed for later verification, requires reading the file to compute it. | One confirmation establishes a durable source reference with zero retained payloads. Once the drive is unplugged its location is last-known. A hash can check bytes found later. Opening Monday's bytes needs a retained copy or an available version-specific external reference. |
+| **Record a manual's location on a removable drive.** | On Monday the owner registers the drive and path for `manual.pdf`. The client sends that locator and the registration context. | One confirmed reference, zero file-content versions. On Friday, “Which location did I record on Monday?” returns Monday's locator. The answer is the same whether or not anyone edited the manual. Opening the locator attempts to access that address at the time of opening. |
 
 #### What survives disconnection
 
@@ -108,7 +108,6 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **If the requested historical content of a reference is unavailable, how should the owner open today's file?** On Monday the owner registers only a reference to a manual. On Friday that location holds a revised manual. The owner can open the current target directly when that is what they request. For “open Monday's version”, MyBrain can show Monday's reference and report that the exact historical bytes are unavailable. Should opening Friday's manual from that result require a separate, explicit choice?
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - When a new subfolder first appears, may the client list its children, share only a summary, or disclose individual names? When does the shared per-file overview begin?
@@ -130,7 +129,7 @@ A later reviewed architecture can explain which discovery details each device ne
 | Risk | Investigation |
 | --- | --- |
 | Conflating an observed file, verified copy and admitted original can overstate preservation or completion. | Separate each claim and require evidence at each boundary. |
-| A reference can lose its target and retries can duplicate sources when identity evidence is weak. | Compare custody and recognition strategies; expose uncertainty and recovery limits. |
+| A recorded locator can be mistaken for evidence about its target. Retries can duplicate sources when identity evidence is weak. | Check which facts the registration supports and which evidence permits recovery of the original confirmation. |
 
 ## Related Documents
 
@@ -150,3 +149,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.5 | 2026-11-26 | Codex (@imp researcher) | Record source registration on first completed server sync and exact server recovery of each completed version. Update the file journeys and identify source continuity as the next question. |
 | 0.6 | 2026-11-26 | Codex (@imp researcher) | Record source continuity through a demonstrated rename, a separate history for an independent copy, and the open choice of current version after divergent offline edits. |
 | 0.7 | 2026-11-26 | Codex (@imp researcher) | Record the visible conflict, owner recovery choices and preservation of both synchronized edits. Ask how historical reference retrieval should offer a changed current target. |
+| 0.8 | 2026-11-26 | Codex (@imp researcher) | Correct the external-reference example and withdraw the question that assumed knowledge of a change to the manual. Only the recorded locator and its registration context supply this history. |
