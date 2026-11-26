@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.17
+**Version:** 0.18
 
 **Last Updated:** 2026-11-26
 
@@ -78,7 +78,9 @@ Suppose the owner connects the existing `Projects` server folder to an empty fol
 
 In the first Windows release, the owner starts with a concise summary of the effective plan for this device. The file list stays collapsed. The owner can accept a complete plan from this summary, choose the entire folder for offline use, or follow a clearly visible option to choose specific subfolders and files. Detailed choices appear on request, with a short, direct route to the items. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-For a site visit, the owner opens the targeted selection, chooses the whole `Visits` subfolder and adds just `Drawings/Site plan.pdf` in the same flow. One summary shows the combined effect of the inherited settings and the selections for this laptop, including which files will be fetched, their count and total size. The existing bulk safeguards apply before confirmation. Entries assigned on-demand access stay visible in Explorer for retrieval on open. The choices leave the connected folder's index scope and other devices' policies intact.
+For a site visit, the owner chooses the whole `Visits` subfolder and adds `Drawings/Site plan.pdf` in the same flow. For the remaining server files in the selected folder on this laptop that match neither an applicable availability rule nor an explicit selection, the summary proposes **Fetch when opened**. The owner can keep that proposal or change it before confirming. Inherited settings, device exceptions and explicit selections still govern the files they cover.
+
+One confirmation covers the combined plan. The summary identifies the files to download for offline use, their count and total size, with the existing bulk safeguards. Files confirmed for **Fetch when opened** appear in Explorer and stay server-only until opened. The choices leave the connected folder's index scope and other devices' policies intact. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
 ### File discovery and the cost of sharing it
 
@@ -130,7 +132,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **What should the wizard do with the remaining files on a new device?** Suppose the owner has selected the visit materials and some server files fall outside every applicable group rule, device rule and explicit selection. Should the confirmation summary propose server-only access for those files, with retrieval on open? Or should the wizard require one explicit choice covering that group of files before the owner can proceed? Either choice leaves the matched rules and explicit selections in effect.
+- **Can the owner confirm a new offline download when the laptop already has too little free space?** The selected files need 12 GB and only 8 GB is free. The owner can reduce the selection. If they keep it, should they be able to confirm a **Waiting for space** job that starts automatically once it fits, provided the authorized scope, effective policy and safeguards still permit it? Or should the wizard keep an editable draft that can start only after the owner returns and confirms? Neither option frees other files automatically. The full selection is available offline only after all required contents have been downloaded.
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
@@ -141,7 +143,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on how the wizard handles files with no applicable availability rule or selection, source recognition, pre-transfer control and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on how to handle a new download plan that exceeds available disk space, source recognition, pre-transfer control and confirmation recovery.
 
 ## Expected Results
 
@@ -182,3 +184,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.15 | 2026-11-26 | Codex (@imp researcher) | Record retention of retrieved contents until explicit local space release. Ask what the wizard should propose for an existing server folder on a second device. |
 | 0.16 | 2026-11-26 | Codex (@imp researcher) | Record inherited availability, device exceptions and whole-folder or targeted offline choices. Ask whether individual files must be selectable. |
 | 0.17 | 2026-11-26 | Codex (@imp researcher) | Record summary-first selection of whole folders, subfolders and individual files on Windows. Ask how to present server items without an applicable rule or explicit choice. |
+| 0.18 | 2026-11-26 | Codex (@imp researcher) | Record the editable fetch-on-open proposal for remaining files and a single plan confirmation. Ask whether a new download plan that cannot fit may be queued or should remain a draft. |
