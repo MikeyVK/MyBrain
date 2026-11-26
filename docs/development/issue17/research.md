@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.35
+**Version:** 0.36
 
 **Last Updated:** 2026-11-26
 
@@ -33,7 +33,7 @@ Storage and synchronization proposals address different responsibilities. Their 
 | Intake and recognition | [P18](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p18-explicit-intake-behavior-and-observable-completeness) separates observation, receipt and complete storage; completeness is relative to authorized scope. [P22](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p22-explicit-contracts-justify-recognition) requires versioned recognition evidence: identity, unchanged content and completed capture differ. Exactly-once delivery is not guaranteed. |
 | Registration | P34 requires generic registrability without understanding or a predetermined source class, not blanket authorization. A supplied semantic classification is content, not registration metadata; distinguish technical observations, supplied claims and semantic judgments. [P38](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p38-lifecycle-metadata-stays-with-the-source-registration) keeps lifecycle metadata and staging on the same registration. Observation alone does not authorize registration. |
 | Content independence | [P40](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p40-content-independent-core-behavior) requires versioned definitions to govern meaning and policy, with earlier outcomes attributable to the version used; storage and transport preserve versions and references. |
-| Owner control | The wizard holds content until an applicable rule or owner decision permits transfer. Authorizing synchronization to the MyBrain server covers source registration on completion and retention of each synchronized version. Indexing alone creates no source. The owner can also register a reference while keeping the content on the device. Issue 9 supplies the rules for connected scope, device groups, offline reconciliation and bulk safeguards. |
+| Owner control | The wizard holds content until an applicable rule or owner decision permits transfer. Authorizing synchronization of a file's contents to the MyBrain server covers its source registration on completion and retention of each synchronized version. Indexing alone creates no source. The owner can also register a reference while keeping the content on the device. Issue 9 supplies the rules for connected scope, device groups, offline reconciliation and bulk safeguards. |
 
 ### Owner decision: registration and synchronization
 
@@ -89,6 +89,12 @@ For the first Windows release, choosing **Free up space on this device** on the 
 After `Planning.xlsx` has been fully retrieved, the owner can close it, disconnect the laptop and reopen it offline. MyBrain keeps the contents on the laptop until the owner explicitly chooses **Free up space on this device**. Closing the file, elapsed time and low disk space do not release it. The first release has no automatic space-release setting. An explicit space release returns the entry to its server-only state on that device. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
 Freeing space on the laptop leaves the desktop's working copy untouched. Both deletion from the synchronized working folder and local space release preserve the source registration and every previously synchronized version on the MyBrain server. Destroying retained history requires a separate explicit owner decision. [P16 on preservation and explicit destruction](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p16-preservation-by-default-and-explicit-destruction)
+
+### Owner decision on empty subfolders
+
+The first release synchronizes ordinary subfolders within the approved scope even before they contain a file. For example, the owner creates an empty `Project/Concepten` on the laptop. Once its structure has synchronized, `Concepten` is a usable empty folder on the NAS and in desktop Explorer. The owner can create the first file there on the desktop without recreating the folder. An offline destination catches up on reconnection under the effective policy and usual safeguards. [Issue 17 acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+Observing that an in-scope folder exists is sufficient to synchronize its structure. This can proceed before its children have been enumerated. A filtered or inaccessible listing cannot prove emptiness. Creating the folder on another device grants no permission to transfer excluded files and makes no snapshot of its contents.
 
 ### Owner decision on connecting a server folder on another device
 
@@ -184,7 +190,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Should a newly created empty subfolder appear on the other devices before anyone adds a file?** The owner has approved synchronization of the folder structure of `Project` between the laptop, NAS and desktop. On the laptop the owner creates `Project/Concepten` and leaves it empty. Should synchronization create that ordinary empty folder on the NAS and in desktop Explorer now, or create it there only when the first approved file needs that path? This concerns the working folders. Shared-index visibility, file-source registration and content versions have their own rules. A filtered or inaccessible listing cannot establish that a folder is empty.
+- **Does synchronizing a folder also register the folder itself as a source?** Once `Project/Concepten` has synchronized, should MyBrain automatically give the folder its own identifiable entry in the source register, or should it create that entry only when the owner explicitly registers the folder? The working folder exists on participating devices in either case. This choice concerns the folder's own registration. Index visibility and each file's source and version history keep their separate rules. Neither choice records a snapshot of the folder's contents.
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
@@ -194,7 +200,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Among ready uploads that fit above the NAS minimum, the longest-waiting one goes first. An edit before transfer keeps the original waiting time for the same authorized upload. Reliably established offline waiting time counts from the original upload request. MyBrain resolves an otherwise unknowable order automatically using a fixed rule independent of arrival order. An active upload whose whole remainder no longer fits pauses immediately and shows the current shortfall. If active uploads compete after free space falls, the oldest request whose whole remainder fits keeps priority. Research continues on whether to synchronize a newly created empty working folder before it contains a file, the evidence for verifying received contents, reconciliation after restart and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Among ready uploads that fit above the NAS minimum, the longest-waiting one goes first. An edit before transfer keeps the original waiting time for the same authorized upload. Reliably established offline waiting time counts from the original upload request. MyBrain resolves an otherwise unknowable order automatically using a fixed rule independent of arrival order. An active upload whose whole remainder no longer fits pauses immediately and shows the current shortfall. If active uploads compete after free space falls, the oldest request whose whole remainder fits keeps priority. Empty subfolders synchronize as usable folders within the approved scope. Research continues on whether synchronizing a folder registers it as a source, the evidence for verifying received contents, reconciliation after restart and confirmation recovery.
 
 ## Expected Results
 
@@ -253,3 +259,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.33 | 2026-11-26 | Codex (@imp researcher) | Apply a repeatable automatic choice when the order of eligible uploads is unknowable. Ask when to pause an admitted upload if free space falls during transfer. |
 | 0.34 | 2026-11-26 | Codex (@imp researcher) | Pause an upload immediately if the remainder no longer fits above the NAS minimum and show the shortfall. Ask which of two active uploads should continue when only one still fits. |
 | 0.35 | 2026-11-26 | Codex (@imp researcher) | Give the oldest active upload whose whole remainder fits priority when free space falls. Ask when a newly created empty subfolder should appear on participating devices. |
+| 0.36 | 2026-11-26 | Codex (@imp researcher) | Synchronize empty subfolders within the approved scope in v1. Ask whether the folder itself becomes a registered source automatically or on explicit registration. |
