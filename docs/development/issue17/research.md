@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.10
+**Version:** 0.11
 
 **Last Updated:** 2026-11-26
 
@@ -43,7 +43,7 @@ The owner has settled three outcomes for files in scope. [Issue 17 expected beha
 | --- | --- |
 | Index the file | Its observed location, time and permitted metadata can appear in the overview. Indexing alone creates no source registration or restorable content version. |
 | Register the reference | The single v1 register confirms the locator and its registration context. If the recorded locator is updated, its history shows which address was recorded at each time. The reference contains no target bytes or evidence of a target content version. It cannot establish whether the target existed, still exists, was lost, is reachable now, or has changed or stayed the same. |
-| Synchronize the content to the MyBrain server | The first completed authorized synchronization registers the source. If the register already recognizes a confirmed reference to the same source, the version belongs to that registration. Every completed content version remains exactly recoverable from the server after later edits and while the client is offline. The server may reuse previously stored data. Intermediate client edits that never completed synchronization have no server recovery guarantee. |
+| Synchronize the content to the MyBrain server | The first completed authorized synchronization registers the source. The captured contents start the file's MyBrain content history. If the register already recognizes a confirmed reference to the same source, the first content version belongs to that registration. Every completed content version remains exactly recoverable from the server after later edits and while the client is offline. The server may reuse previously stored data. Intermediate client edits that never completed synchronization have no server recovery guarantee. |
 
 The earlier decisions on offline requests, destinations and confirmation still apply. [Issue 17 offline registration decision](https://github.com/MikeyVK/MyBrain/issues/17#issuecomment-7123912123)
 
@@ -116,17 +116,19 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Where should content history start when the owner moves a file to MyBrain?** Suppose a previous system such as OpenCloud holds three older versions of a budget. Must the first release import those versions so the owner can open them from MyBrain? Or may MyBrain's content history start at the first completed authorized synchronization to its server, with older versions accessible separately only if the previous system retains and serves them?
+- **Can the owner switch one working folder at a time?** Suppose an existing service synchronizes `Budget` and `Photos`. May the owner hand `Budget` to MyBrain with one active service handling its content transfers, while the existing service continues to synchronize `Photos`? Or must v1 support a transition in which both independent services coordinate transfers for `Budget` at the same time?
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
-- What compatibility and migration strategy fits synchronization, registration, retrieval and custody, including consumer impact and recovery costs?
+- Beyond earlier content versions, what compatibility and migration choices remain for synchronization, registration, retrieval and custody, and how would they affect consumers and recovery?
 - How will required components and dependencies satisfy open-source and owner-sovereignty requirements on Windows and NAS hosts?
 
 ## Approved Strategy
 
-Not yet approved for issue 17. Before Research exit, the owner must decide per affected compatibility, migration and breakage-sensitive boundary. Options include preserving a supported contract, a temporary bridge or a clean break; compare consumer impact, cost and risk against evidence. No option is selected here.
+**Historical content import.** The owner chose to start each file's MyBrain content history at its first completed, authorized synchronization to the MyBrain server. For example, if the previous system holds three revisions of a budget and the laptop synchronizes the third, its exact contents become MyBrain version 1. A later synchronized edit becomes version 2. Earlier index observations and reference registrations retain their own histories. The first release leaves the two older content revisions in the previous system. The owner can retrieve them there only while that system retains and serves them. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+Research remains open for the other affected boundaries, including how to transfer responsibility for an existing working folder between synchronization services. Those compatibility and migration choices require their own evidence and owner decisions before Research can close.
 
 ## Expected Results
 
@@ -160,3 +162,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.8 | 2026-11-26 | Codex (@imp researcher) | Correct the external-reference example and withdraw the question that assumed knowledge of a change to the manual. Only the recorded locator and its registration context supply this history. |
 | 0.9 | 2026-11-26 | Codex (@imp researcher) | Record recursive indexing within explicitly connected folders, revise the project example, and distinguish deletion of working copies from destruction of retained versions. |
 | 0.10 | 2026-11-26 | Codex (@imp researcher) | Record the effects of a synchronized deletion and local space release, including offline conflicts and preservation of server history. Make the historical-version migration question concrete. |
+| 0.11 | 2026-11-26 | Codex (@imp researcher) | Record the start of file content history at first completed synchronization, defer import of earlier versions, and identify the open choice about overlapping sync services during a folder transition. |
