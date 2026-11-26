@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.5
+**Version:** 0.6
 
 **Last Updated:** 2026-11-26
 
@@ -52,6 +52,10 @@ The earlier decisions on offline requests, destinations and confirmation still a
 - The [subsequent owner decision](https://github.com/MikeyVK/MyBrain/issues/17#issuecomment-7124190366) sets one register as the confirmation authority in v1. Multiple synchronization devices and offline queuing are supported. Distributed-register work is out of scope now; it remains a future possibility without compatibility promises.
 - After a confirmation is lost following submission, automatically recover the existing confirmation or safely resume the same authorized request when it cannot duplicate a source. Recovery of a synchronized version must also avoid duplicating that version. If the service is temporarily unreachable, remain pending and recheck. Ask the owner only when source identity is ambiguous; show **Registered** only on register confirmation.
 
+### Owner decision on renames and independent copies
+
+When the evidence establishes that the owner renamed `draft.txt` to `final.txt`, MyBrain automatically keeps the existing source and its history under the new name. When the evidence establishes an independent copy, MyBrain automatically starts a separate history for it upon registration. Its first version may contain the same bytes as the original. If all MyBrain observed was that `draft.txt` disappeared and `final.txt` appeared with matching content, both explanations remain possible. MyBrain asks the owner which history applies only when the evidence leaves the source identity ambiguous. [Issue 17 expected behavior](https://github.com/MikeyVK/MyBrain/issues/17) and [P20 on continuing identity](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p20-identity-state-and-exemplar-are-distinct)
+
 ### File discovery and the cost of sharing it
 
 A Windows laptop can list an ordinary local folder and read each entry's name, attributes, reported file size and available timestamps without opening its contents. A folder entry supplies no recursive count or size. To report a total, the laptop must visit the eligible children or use an earlier observation with known coverage. A link or a virtual folder can lead elsewhere. Some providers fetch data when a directory is listed or a placeholder opened. The scope therefore matters **before** the client expands the folder. [FindFirstFileExW](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfileexw), [WIN32_FIND_DATAW](https://learn.microsoft.com/en-us/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataw) and [Windows file attributes](https://learn.microsoft.com/en-us/windows/win32/fileio/file-attribute-constants)
@@ -98,7 +102,8 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Which source owns a file observed at a new location?** Suppose `draft.txt` disappears and `final.txt` appears with identical bytes. A rename and an independent copy followed by deletion can leave the same visible result. What evidence lets MyBrain continue the existing source or recognize a new one, and when should it ask the owner? [P20 on continuing identity](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p20-identity-state-and-exemplar-are-distinct)
+- **Which version should open by default after two devices change the same source offline?** The laptop and desktop both start with Monday's version. On Tuesday the laptop changes a quantity to 12 and the desktop changes it to 15. Both edits later complete synchronization to the server, so both versions must remain exactly recoverable. Should MyBrain ask the owner to choose the current version, or may an agreed rule choose one automatically? [P36 on historical records and current views](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p36-enduring-identity-historical-records-and-current-views-are-distinct)
+- Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - When a new subfolder first appears, may the client list its children, share only a summary, or disclose individual names? When does the shared per-file overview begin?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues? How should retrieval describe a missing or changed target for a reference-only registration?
@@ -137,3 +142,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.3 | 2026-11-24 | Codex (@imp researcher) | Record the owner decision on one v1 register and automatic recovery of lost confirmations; retain duplicate-prevention evidence as an open design question. |
 | 0.4 | 2026-11-26 | Codex (@imp researcher) | Compare discovery, metadata sharing, content transfer and database growth in three everyday workflows, including excluded folders and offline devices. |
 | 0.5 | 2026-11-26 | Codex (@imp researcher) | Record source registration on first completed server sync and exact server recovery of each completed version. Update the file journeys and identify source continuity as the next question. |
+| 0.6 | 2026-11-26 | Codex (@imp researcher) | Record source continuity through a demonstrated rename, a separate history for an independent copy, and the open choice of current version after divergent offline edits. |
