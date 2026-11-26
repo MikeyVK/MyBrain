@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.19
+**Version:** 0.20
 
 **Last Updated:** 2026-11-26
 
@@ -55,6 +55,12 @@ The earlier decisions on offline requests, destinations and confirmation still a
 ### Owner decision on renames and independent copies
 
 When the evidence establishes that the owner renamed `draft.txt` to `final.txt`, MyBrain automatically keeps the existing source and its history under the new name. When the evidence establishes an independent copy, MyBrain automatically starts a separate history for it upon registration. Its first version may contain the same bytes as the original. If all MyBrain observed was that `draft.txt` disappeared and `final.txt` appeared with matching content, both explanations remain possible. MyBrain asks the owner which history applies only when the evidence leaves the source identity ambiguous. [Issue 17 expected behavior](https://github.com/MikeyVK/MyBrain/issues/17) and [P20 on continuing identity](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p20-identity-state-and-exemplar-are-distinct)
+
+### Owner decision on the working file and earlier versions
+
+In the first Windows release, File Explorer and ordinary applications open the source's current working version at its normal path. The owner sees one working file, without numbered copies or a version chooser. While offline, the device can open only the working contents it actually holds. When it reconnects, synchronization needs to recognize the revision on which a local edit was based and the revision currently selected on the server. That evidence lets MyBrain identify conflicting edits. It does not require a local history repository. If a conflict remains open, the previously selected current version retains its place regardless of arrival order. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+Suppose the owner requests offline access to `Floor plan.pdf` when version 3 is current. While the download waits, version 4 becomes current for the same source. Once the selected source, destination, available space, effective policy and safeguards have been checked, the permitted download fetches version 4 without another confirmation. Opening the usual path then shows version 4. If the owner explicitly requests historical version 3, a separate retrieval entry point delivers its exact contents and leaves the working file on version 4. A separate application or web interface could provide historical access. The choice of interface is open. [Issue 17 acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
 ### Owner decision on conflicting offline edits
 
@@ -138,7 +144,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Does an ordinary request for offline access follow a file's current version while the download waits?** The owner selected a floor plan when version 3 was current. Before the download starts, version 4 becomes current for that same source. Re-evaluation finds enough space, the selected source and destination are unchanged, and the effective policy and safeguards allow the download. May MyBrain fetch version 4 under the original confirmation, or must the owner confirm again because the content changed? An explicit request for historical version 3 remains tied to version 3. The choice concerns this one source and grants no permission to add other files or resolve a conflict.
+- **Should the first release also let the owner make an earlier version's contents current again?** Suppose the owner opens historical version 3 of a floor plan through the separate history view while version 4 is current. Reading or downloading version 3 leaves the working file on version 4. Is that sufficient for v1, or should the owner also be able to choose an explicit action there that makes the contents of version 3 current again while preserving the recorded history, including version 4? [Issue 6 design candidate](../issue6/design.md)
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
@@ -149,7 +155,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on which content revision an ordinary pending offline download may retrieve, source recognition, pre-transfer control and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on the scope of historical access in v1, source recognition, pre-transfer control and confirmation recovery.
 
 ## Expected Results
 
@@ -192,3 +198,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.17 | 2026-11-26 | Codex (@imp researcher) | Record summary-first selection of whole folders, subfolders and individual files on Windows. Ask how to present server items without an applicable rule or explicit choice. |
 | 0.18 | 2026-11-26 | Codex (@imp researcher) | Record the editable fetch-on-open proposal for remaining files and a single plan confirmation. Ask whether a new download plan that cannot fit may be queued or should remain a draft. |
 | 0.19 | 2026-11-26 | Codex (@imp researcher) | Record the saved preference for confirmed waiting jobs or editable drafts when space is insufficient. Ask how a newer current revision affects a pending offline request. |
+| 0.20 | 2026-11-26 | Codex (@imp researcher) | Record ordinary Windows access to the current working version and separate exact historical retrieval. Ask whether restoring earlier contents as current belongs in v1. |
