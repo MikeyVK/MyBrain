@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.14
+**Version:** 0.15
 
 **Last Updated:** 2026-11-26
 
@@ -68,6 +68,8 @@ Suppose `Planning.xlsx` is synchronized to the laptop and desktop. The owner del
 
 For the first Windows release, choosing **Free up space on this device** on the laptop must leave `Planning.xlsx` visible at its original path in File Explorer, clearly marked **Only on the server** for this device. Listing or indexing the folder leaves the file contents on the server. Opening the entry in Explorer retrieves the contents when the server is reachable, so the owner's usual application can open the file. If the server is unreachable, the entry remains visible and marked server-only, and opening it reports that the contents are unavailable on this device. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
+After `Planning.xlsx` has been fully retrieved, the owner can close it, disconnect the laptop and reopen it offline. MyBrain keeps the contents on the laptop until the owner explicitly chooses **Free up space on this device**. Closing the file, elapsed time and low disk space do not release it. The first release has no automatic space-release setting. An explicit space release returns the entry to its server-only state on that device. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
 Freeing space on the laptop leaves the desktop's working copy untouched. Both deletion from the synchronized working folder and local space release preserve the source registration and every previously synchronized version on the MyBrain server. Destroying retained history requires a separate explicit owner decision. [P16 on preservation and explicit destruction](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p16-preservation-by-default-and-explicit-destruction)
 
 ### File discovery and the cost of sharing it
@@ -120,7 +122,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **What should happen to the local copy after a server-only file has been opened and downloaded?** Suppose the owner opens a 4 GB video on a laptop and later closes it without changes. Should v1 keep its contents locally until the owner chooses **Free up space** again? Or should it also offer an optional device setting to release unmodified, fully synchronized files automatically, for example when disk space is low? Such a setting would exclude files designated for offline use and could never discard unsynchronized edits. [Issue 9 Windows feasibility research](../issue9/independent-windows-nas-sync-feasibility.md#responsibilities-both-paths-must-satisfy)
+- **Which availability option should the wizard propose on a second Windows device?** The owner selects an existing 20 GB server folder and an empty local folder on an already authorized laptop. An applicable device or inherited group rule governs the choice when one exists. Otherwise, should the wizard propose showing server-only entries and fetching files as they are opened, or downloading the whole folder for offline use? The owner sees the proposal before confirming. Bulk checks on file count and total size still apply. [Issue 9 policy decisions D03, D04, D16 and D18](../issue9/synchronization-policy-and-probe-contract.md)
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
@@ -131,7 +133,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on local retention after opening a server-only file, source recognition, pre-transfer control and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on the initial availability choice for a folder on a second device, source recognition, pre-transfer control and confirmation recovery.
 
 ## Expected Results
 
@@ -169,3 +171,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.12 | 2026-11-26 | Codex (@imp researcher) | Record standalone startup with one active sync service per working folder. Replace the handover question with the open choice about local content reads during indexing. |
 | 0.13 | 2026-11-26 | Codex (@imp researcher) | Record filesystem-only metadata reads during indexing and fingerprints for specific authorized actions. Ask how the owner reopens a file after freeing local space. |
 | 0.14 | 2026-11-26 | Codex (@imp researcher) | Require a visible server-only Explorer entry and retrieval on open in the first Windows release. Ask how long retrieved contents should remain on that device. |
+| 0.15 | 2026-11-26 | Codex (@imp researcher) | Record retention of retrieved contents until explicit local space release. Ask what the wizard should propose for an existing server folder on a second device. |
