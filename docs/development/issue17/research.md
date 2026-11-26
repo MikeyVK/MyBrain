@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.18
+**Version:** 0.19
 
 **Last Updated:** 2026-11-26
 
@@ -82,6 +82,12 @@ For a site visit, the owner chooses the whole `Visits` subfolder and adds `Drawi
 
 One confirmation covers the combined plan. The summary identifies the files to download for offline use, their count and total size, with the existing bulk safeguards. Files confirmed for **Fetch when opened** appear in Explorer and stay server-only until opened. The choices leave the connected folder's index scope and other devices' policies intact. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
+### Owner decision when an offline download exceeds free space
+
+Suppose the owner selects 12 GB to keep offline and the laptop has 8 GB free. A saved preference in the first Windows release determines the wizard's proposal. The default is **Start when enough space is available**. The preference alone creates no job. Explicitly confirming that plan once creates a visible **Waiting for space** job. Once enough space is available, MyBrain rechecks the authorized selection, available space, effective policy and bulk safeguards. If they still permit the work, downloading starts without a second confirmation. Work outside the authorization stays pending.
+
+With the alternative **Save as draft** preference, the selection remains editable. Even after space becomes available, the owner must return and confirm the plan before it starts. In either case the owner can reduce the selection. MyBrain keeps other local files in place and reports the full selection as available offline only when all required contents are on the device. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
 ### File discovery and the cost of sharing it
 
 **Owner decision for v1.** Connecting a folder authorizes recursive indexing of its ordinary files and subfolders, including later additions. A newly created ordinary subfolder enters the shared index under the existing choice. Files whose names or locations must stay out of the index belong outside the connected folders. The owner deferred a separate system of subfolder index exclusions unless a concrete workflow requires keeping otherwise inseparable material together. Large caches raise questions about speed, storage and clutter. Their size alone does not establish a privacy requirement. Indexing alone authorizes neither content transfer nor source registration. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
@@ -132,7 +138,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Can the owner confirm a new offline download when the laptop already has too little free space?** The selected files need 12 GB and only 8 GB is free. The owner can reduce the selection. If they keep it, should they be able to confirm a **Waiting for space** job that starts automatically once it fits, provided the authorized scope, effective policy and safeguards still permit it? Or should the wizard keep an editable draft that can start only after the owner returns and confirms? Neither option frees other files automatically. The full selection is available offline only after all required contents have been downloaded.
+- **Does an ordinary request for offline access follow a file's current version while the download waits?** The owner selected a floor plan when version 3 was current. Before the download starts, version 4 becomes current for that same source. Re-evaluation finds enough space, the selected source and destination are unchanged, and the effective policy and safeguards allow the download. May MyBrain fetch version 4 under the original confirmation, or must the owner confirm again because the content changed? An explicit request for historical version 3 remains tied to version 3. The choice concerns this one source and grants no permission to add other files or resolve a conflict.
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
@@ -143,7 +149,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on how to handle a new download plan that exceeds available disk space, source recognition, pre-transfer control and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on which content revision an ordinary pending offline download may retrieve, source recognition, pre-transfer control and confirmation recovery.
 
 ## Expected Results
 
@@ -185,3 +191,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.16 | 2026-11-26 | Codex (@imp researcher) | Record inherited availability, device exceptions and whole-folder or targeted offline choices. Ask whether individual files must be selectable. |
 | 0.17 | 2026-11-26 | Codex (@imp researcher) | Record summary-first selection of whole folders, subfolders and individual files on Windows. Ask how to present server items without an applicable rule or explicit choice. |
 | 0.18 | 2026-11-26 | Codex (@imp researcher) | Record the editable fetch-on-open proposal for remaining files and a single plan confirmation. Ask whether a new download plan that cannot fit may be queued or should remain a draft. |
+| 0.19 | 2026-11-26 | Codex (@imp researcher) | Record the saved preference for confirmed waiting jobs or editable drafts when space is insufficient. Ask how a newer current revision affects a pending offline request. |
