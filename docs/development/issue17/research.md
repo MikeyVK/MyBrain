@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.13
+**Version:** 0.14
 
 **Last Updated:** 2026-11-26
 
@@ -62,11 +62,13 @@ A desktop and a laptop start with the same order for 10 items. The desktop chang
 
 The owner can keep 12 as current or choose 15 so that the order opens with the laptop's value. Where the file format and available tools support it, the owner can compare the versions or save a manually combined result as a further version. MyBrain presents feasible choices with their effects and waits for the owner to resolve the conflict. The exact bytes of both synchronized inputs remain recoverable after any choice. [P36 on historical records and current views](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p36-enduring-identity-historical-records-and-current-views-are-distinct)
 
-### Owner decision on deleting working copies
+### Owner decisions on deletion and freeing local space
 
 Suppose `Planning.xlsx` is synchronized to the laptop and desktop. The owner deletes it in Windows Explorer on the laptop. Once that deletion is established, synchronization removes the working entry from the folder on every participating device under its applicable policy. An offline desktop reconciles when it reconnects. If the desktop has an independent edit, MyBrain shows the conflict and recovery options and waits for the owner's choice before removing its working copy. An incomplete directory listing or an unreachable desktop provides insufficient evidence of deletion. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-If the owner chooses **Free up space on this device** on the laptop, only the local content copy is released. The desktop keeps its working copy. Both actions preserve the source registration and every previously synchronized version on the MyBrain server. Destroying retained history requires a separate explicit owner decision. [P16 on preservation and explicit destruction](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p16-preservation-by-default-and-explicit-destruction)
+For the first Windows release, choosing **Free up space on this device** on the laptop must leave `Planning.xlsx` visible at its original path in File Explorer, clearly marked **Only on the server** for this device. Listing or indexing the folder leaves the file contents on the server. Opening the entry in Explorer retrieves the contents when the server is reachable, so the owner's usual application can open the file. If the server is unreachable, the entry remains visible and marked server-only, and opening it reports that the contents are unavailable on this device. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+Freeing space on the laptop leaves the desktop's working copy untouched. Both deletion from the synchronized working folder and local space release preserve the source registration and every previously synchronized version on the MyBrain server. Destroying retained history requires a separate explicit owner decision. [P16 on preservation and explicit destruction](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p16-preservation-by-default-and-explicit-destruction)
 
 ### File discovery and the cost of sharing it
 
@@ -118,7 +120,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **After freeing space on the laptop, how should the owner reopen a synchronized file?** Suppose the owner releases the local copy of `Planning.xlsx`. The other devices keep their working copies and the server retains the source and its versions. When the server is reachable, must the first release keep the name visible in Windows Explorer and fetch its contents when opened? Or is it sufficient to find the file in MyBrain and explicitly download it again? [Issue 9 Windows feasibility research](../issue9/independent-windows-nas-sync-feasibility.md#responsibilities-both-paths-must-satisfy)
+- **What should happen to the local copy after a server-only file has been opened and downloaded?** Suppose the owner opens a 4 GB video on a laptop and later closes it without changes. Should v1 keep its contents locally until the owner chooses **Free up space** again? Or should it also offer an optional device setting to release unmodified, fully synchronized files automatically, for example when disk space is low? Such a setting would exclude files designated for offline use and could never discard unsynchronized edits. [Issue 9 Windows feasibility research](../issue9/independent-windows-nas-sync-feasibility.md#responsibilities-both-paths-must-satisfy)
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
@@ -129,7 +131,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on how the owner reopens a file after freeing local space, source recognition, pre-transfer control and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on local retention after opening a server-only file, source recognition, pre-transfer control and confirmation recovery.
 
 ## Expected Results
 
@@ -166,3 +168,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.11 | 2026-11-26 | Codex (@imp researcher) | Record the start of file content history at first completed synchronization, defer import of earlier versions, and identify the open choice about overlapping sync services during a folder transition. |
 | 0.12 | 2026-11-26 | Codex (@imp researcher) | Record standalone startup with one active sync service per working folder. Replace the handover question with the open choice about local content reads during indexing. |
 | 0.13 | 2026-11-26 | Codex (@imp researcher) | Record filesystem-only metadata reads during indexing and fingerprints for specific authorized actions. Ask how the owner reopens a file after freeing local space. |
+| 0.14 | 2026-11-26 | Codex (@imp researcher) | Require a visible server-only Explorer entry and retrieval on open in the first Windows release. Ask how long retrieved contents should remain on that device. |
