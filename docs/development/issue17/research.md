@@ -4,13 +4,13 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.11
+**Version:** 0.12
 
 **Last Updated:** 2026-11-26
 
 ## Purpose and Scope
 
-The first release covers file discovery, reference registration and synchronization from Windows to a self-hosted NAS, with an integrated wizard before content transfer. This draft records the Research discussion for [issue 17](https://github.com/MikeyVK/MyBrain/issues/17). Interpretation, semantic classification, LLMs, deterministic processing and scheduling are outside this release. Future interpretation may occur at any time, including during registration, as a separate responsibility. Product code, technology selection and development issues are outside this document.
+The first release starts with a fresh MyBrain register and its own synchronization policy. It covers file discovery, reference registration and synchronization from Windows to a self-hosted NAS, with an integrated wizard before content transfer. This draft records the Research discussion for [issue 17](https://github.com/MikeyVK/MyBrain/issues/17). Interpretation, semantic classification, LLMs, deterministic processing and scheduling are outside this release. Future interpretation may occur at any time, including during registration, as a separate responsibility. Product code, technology selection and development issues are outside this document.
 
 ## Problem Statement
 
@@ -116,19 +116,18 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Can the owner switch one working folder at a time?** Suppose an existing service synchronizes `Budget` and `Photos`. May the owner hand `Budget` to MyBrain with one active service handling its content transfers, while the existing service continues to synchronize `Photos`? Or must v1 support a transition in which both independent services coordinate transfers for `Budget` at the same time?
+- **What may the device read when a folder is connected only for indexing?** Suppose the folder already contains a 4 GB video. Should the device list its name, size, location and available timestamps by default, opening the contents only when a separately authorized action needs them? Or may indexing open each available file and read all its bytes locally to compute a content fingerprint for later comparison? Reading the video locally, sending its bytes to the MyBrain server and registering it as a source are separate actions.
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
-- Beyond earlier content versions, what compatibility and migration choices remain for synchronization, registration, retrieval and custody, and how would they affect consumers and recovery?
 - How will required components and dependencies satisfy open-source and owner-sovereignty requirements on Windows and NAS hosts?
 
 ## Approved Strategy
 
-**Historical content import.** The owner chose to start each file's MyBrain content history at its first completed, authorized synchronization to the MyBrain server. For example, if the previous system holds three revisions of a budget and the laptop synchronizes the third, its exact contents become MyBrain version 1. A later synchronized edit becomes version 2. Earlier index observations and reference registrations retain their own histories. The first release leaves the two older content revisions in the previous system. The owner can retrieve them there only while that system retains and serves them. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+**Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-Research remains open for the other affected boundaries, including how to transfer responsibility for an existing working folder between synchronization services. Those compatibility and migration choices require their own evidence and owner decisions before Research can close.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on the scope of local file reads, source recognition, pre-transfer control and confirmation recovery.
 
 ## Expected Results
 
@@ -163,3 +162,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.9 | 2026-11-26 | Codex (@imp researcher) | Record recursive indexing within explicitly connected folders, revise the project example, and distinguish deletion of working copies from destruction of retained versions. |
 | 0.10 | 2026-11-26 | Codex (@imp researcher) | Record the effects of a synchronized deletion and local space release, including offline conflicts and preservation of server history. Make the historical-version migration question concrete. |
 | 0.11 | 2026-11-26 | Codex (@imp researcher) | Record the start of file content history at first completed synchronization, defer import of earlier versions, and identify the open choice about overlapping sync services during a folder transition. |
+| 0.12 | 2026-11-26 | Codex (@imp researcher) | Record standalone startup with one active sync service per working folder. Replace the handover question with the open choice about local content reads during indexing. |
