@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.30
+**Version:** 0.31
 
 **Last Updated:** 2026-11-26
 
@@ -148,6 +148,8 @@ When uploads compete for that space, MyBrain admits the longest-waiting authoriz
 
 For each file held for space, MyBrain shows how much more space it needs and updates that figure as capacity changes. If a file needs another 12 GB and 9 GB is usable, it shows **3 GB missing**. A file that fits and is simply waiting its turn has no space shortfall. For example, with 35 GB free and a 20 GB minimum, two ready uploads compete for 15 GB. The older project file needs 12 GB and goes first. That leaves 3 GB usable for the 5 GB archive, which now shows **2 GB missing**. Other NAS services can consume space independently. Confirmed versions stay recoverable, and the Windows setting for local offline downloads applies separately. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17) and [issue 9 decision D28](../issue9/synchronization-policy-and-probe-contract.md#policy-resolutions-accepted-on-2026-11-08)
 
+An edit before transfer starts preserves the original waiting time when the same pending upload still covers the same known source and destination. MyBrain checks the current contents against the effective policy and safeguards, then recalculates the additional space needed and any shortfall. It uses the original waiting time when the upload is authorized, ready and fits. Waiting creates no snapshot. Suppose an 8 GB project file enters the NAS queue on Monday and a 7 GB archive joins on Tuesday. On Wednesday the owner edits the project. It still needs 8 GB and passes the checks. When 10 GB becomes usable, the project goes first with its current contents. The separate back-off rule applies to repeated changes that invalidate uploads already in progress. [Issue 17 acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
 ### Owner decisions on interrupted uploads and changes during transfer
 
 A laptop is uploading an 8 GB video to its authorized NAS destination when the connection briefly drops. The NAS has already received 6 GB. On reconnection the contents are unchanged, the same source and destination remain authorized under the effective policy, and the NAS can verify that those 6 GB belong to this upload of these contents. MyBrain must automatically resume by sending only the remaining 2 GB. The owner does not need to confirm again. Until the authorized upload completes, the partial contents provide no confirmed or recoverable source version. Completion confirms one version. If only the final reply was lost, the client recovers the existing confirmation under the earlier decision. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
@@ -174,7 +176,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Does a file keep its place if it changes while waiting for NAS space?** An 8 GB project file has been waiting since Monday. A 7 GB archive joins on Tuesday. On Wednesday the owner saves the project again before either upload starts. This is still the same pending job for the same source and destination. Its current contents still need 8 GB and pass the authorization and safeguard checks. Then 10 GB becomes usable, enough for either file alone. Should the project retain its Monday waiting time and go first, or should the revised contents take Wednesday's place, so the archive goes first? Either choice transfers the current eligible contents. Back-off for edits during an active upload is a separate case.
+- **When does waiting time start for a new upload queued on an offline device?** A laptop queues a file locally on Monday while disconnected. A desktop's request reaches the NAS on Tuesday and waits for space. The laptop first submits its request on Wednesday. Space then becomes available for either upload alone, and both pass the checks. Should the NAS count from first receipt, putting the desktop first, or credit a reliably recorded local queue time, putting the laptop first? This choice concerns newly submitted jobs. Reconnecting or retrying a request the NAS already knows preserves its established place, and an upload already in progress continues.
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
@@ -184,7 +186,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Among ready uploads that fit above the NAS minimum, the longest-waiting one goes first. Research continues on how a change to a file still waiting for space affects its place, the evidence for verifying received contents, reconciliation after restart and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Among ready uploads that fit above the NAS minimum, the longest-waiting one goes first. An edit before transfer keeps the original waiting time for the same authorized upload. Research continues on when a newly submitted offline job's wait begins, the evidence for verifying received contents, reconciliation after restart and confirmation recovery.
 
 ## Expected Results
 
@@ -238,3 +240,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.28 | 2026-11-26 | Codex (@imp researcher) | Record bounded per-file back-off for repeated uploads invalidated by edits, with a reset after success. Ask whether MyBrain should leave a minimum amount of free space on a shared NAS. |
 | 0.29 | 2026-11-26 | Codex (@imp researcher) | Record the owner-set minimum free space for NAS uploads, including concurrent admissions. Ask which eligible upload should go first when only one fits. |
 | 0.30 | 2026-11-26 | Codex (@imp researcher) | Record priority for the longest-waiting upload that fits and the space shortfall shown per waiting file. Ask how an edit before upload affects waiting time. |
+| 0.31 | 2026-11-26 | Codex (@imp researcher) | Preserve waiting time when a file changes before the same authorized upload starts. Ask when waiting time begins for a job first queued offline. |
