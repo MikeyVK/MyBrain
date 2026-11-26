@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.27
+**Version:** 0.28
 
 **Last Updated:** 2026-11-26
 
@@ -148,6 +148,8 @@ If the laptop stays away for a prolonged period, the NAS may automatically recla
 
 The v1 client takes no snapshot for an upload. Suppose the NAS has received 6 GB of the project video when a new export changes the file's contents. If the original upload is still incomplete, MyBrain abandons that attempt, even if the old contents remain readable. It checks the new contents against the effective authorization and safeguards, then synchronizes the current export when permitted. The abandoned upload adds no version. A confirmed version must restore one complete export, with no mixture of bytes from different saves. Earlier completed versions remain recoverable. If the NAS had already completed the upload and only its response was lost, MyBrain recovers that confirmation and handles the new export as a subsequent change. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
+If repeated content changes during active uploads invalidate successive attempts for the same file, MyBrain keeps that file visibly queued and progressively increases the quiet period required before retrying, up to a maximum. For example, when a log changes again while MyBrain is waiting, the quiet period starts over at its current length. The interval grows only when a content change invalidates another active attempt. A file that changes continuously can therefore remain pending even at the cap. When the file stays quiet for the required interval, MyBrain automatically tries its current contents if the upload remains permitted. A successful upload resets that file to its normal waiting time. Independent files keep their own timing. The intervals, rate of increase and cap remain open design parameters. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
 ### Synthetic dialogue example
 
 On Monday the laptop indexes `notes.txt`, containing “hello”. The index can show its location. The owner could register its reference and keep the bytes local. Instead, the owner authorizes synchronization to the MyBrain server. Once the server has received the version, bound it to the source and can return its exact bytes, the register confirms the source and Monday's version. If a confirmed reference already identifies this source, Monday's version attaches to it.
@@ -164,7 +166,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **When should MyBrain try again if a file keeps changing before its upload can finish?** A large log receives fresh contents during successive authorized attempts. Should MyBrain keep that file queued until changes pause, then start the next permitted upload automatically? Or should each observed change of contents promptly start the next permitted attempt? Either approach confirms only a complete, coherent version and allows demonstrably independent files to continue synchronizing.
+- **Should MyBrain keep a minimum amount of space free when admitting uploads to a shared NAS?** Suppose the NAS has 35 GB free and a permitted upload needs another 20 GB, leaving 15 GB. Should the owner be able to set a minimum, for example 20 GB, below which MyBrain holds the upload to leave room for other NAS services? Or may MyBrain proceed whenever the upload itself fits? The figures are illustrative. A minimum would govern MyBrain's own admissions only. Other services could still consume that space. Both options preserve confirmed versions. The separate Windows space preference continues to govern local offline downloads.
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
@@ -174,7 +176,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on when to retry a file that repeatedly changes during upload, the evidence for verifying received contents, reconciliation after restart and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on how available NAS space should affect admission of uploads, the evidence for verifying received contents, reconciliation after restart and confirmation recovery.
 
 ## Expected Results
 
@@ -225,3 +227,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.25 | 2026-11-26 | Codex (@imp researcher) | Record automatic resumption after a short interruption using verified received data. Ask how long the NAS should retain temporary upload data after prolonged inactivity. |
 | 0.26 | 2026-11-26 | Codex (@imp researcher) | Allow automatic cleanup of temporary upload data after prolonged inactivity, with the interval deferred. Ask which export should finish when a file changes during an active upload. |
 | 0.27 | 2026-11-26 | Codex (@imp researcher) | Record upload without a client snapshot and abandonment of an incomplete attempt when the file contents change. Ask when to retry a frequently changing file. |
+| 0.28 | 2026-11-26 | Codex (@imp researcher) | Record bounded per-file back-off for repeated uploads invalidated by edits, with a reset after success. Ask whether MyBrain should leave a minimum amount of free space on a shared NAS. |
