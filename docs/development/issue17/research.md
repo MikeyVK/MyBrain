@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.25
+**Version:** 0.26
 
 **Last Updated:** 2026-11-26
 
@@ -140,9 +140,11 @@ With centrally managed rules, a thin client still needs its effective scoped rul
 
 Directory enumeration observes entries over time. A name can change between observation and transfer. Access errors or disconnection leave a scan partial, and a watcher can lose detailed notifications. Re-enumerating the authorized scope can restore a current view. Neither a missing entry in a partial scan nor silence from an offline device proves deletion. History can show a gap without inventing the events in it. [FindFirstFileExW](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfileexw) and [ReadDirectoryChangesW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw)
 
-### Owner decision on a briefly interrupted upload
+### Owner decisions on interrupted uploads
 
 A laptop is uploading an 8 GB video to its authorized NAS destination when the connection briefly drops. The NAS has already received 6 GB. On reconnection the contents are unchanged, the same source and destination remain authorized under the effective policy, and the NAS can verify that those 6 GB belong to this upload of these contents. MyBrain must automatically resume by sending only the remaining 2 GB. The owner does not need to confirm again. Until the authorized upload completes, the partial contents provide no confirmed or recoverable source version. Completion confirms one version. If only the final reply was lost, the client recovers the existing confirmation under the earlier decision. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+If the laptop stays away for a prolonged period, the NAS may automatically reclaim the temporary 6 GB received for this unfinished upload. The inactivity period remains to be decided. Cleanup affects only those temporary bytes. The local file, confirmed source versions, synchronization history and authorization for the job retain their existing rules. If the laptop returns after cleanup, MyBrain rechecks the current file, the effective authorization and the safeguards. If the file is unchanged and the upload still permitted, it may need to send all 8 GB. Only completion confirms the new recoverable version, once. [Issue 17 acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17) and [issue 9 decisions D29 and D34](../issue9/synchronization-policy-and-probe-contract.md)
 
 ### Synthetic dialogue example
 
@@ -160,7 +162,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **How long should the NAS keep unfinished uploads when a device stays away?** Suppose the laptop with the 8 GB video remains disconnected for a prolonged period. May the NAS automatically reclaim the 6 GB of temporary data after a defined period of inactivity, or should it keep them by default until completion, owner cancellation or explicit cleanup? If the temporary data have been reclaimed, a later, still-authorized upload of the unchanged file may need to send all 8 GB. This decision concerns temporary bytes. The job's authorization, synchronization history and confirmed source versions each retain their existing rules. Both options preserve automatic resumption after a short interruption. [Issue 9 decisions D29 and D34](../issue9/synchronization-policy-and-probe-contract.md)
+- **Which export should finish uploading when a project video changes mid-transfer?** The laptop is uploading export A when the owner saves a revised export B of the same video. Suppose the client still has a stable, complete A, the source and destination are known, and re-evaluation permits both transfers with no conflict. Should v1 finish A and then send B, keeping both as recoverable versions on completion? Or should it abandon unfinished A and proceed directly with B, so only B adds a version? This choice applies when A is already available in full. It creates no duty to capture intermediate edits. Prior confirmed versions remain recoverable. Partial or mixed contents cannot be confirmed as either export.
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
@@ -170,7 +172,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on retention of unfinished upload data after prolonged inactivity, the evidence for verifying received contents, reconciliation after restart and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on which contents to synchronize when a file changes during upload, the evidence for verifying received contents, reconciliation after restart and confirmation recovery.
 
 ## Expected Results
 
@@ -219,3 +221,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.23 | 2026-11-26 | Codex (@imp researcher) | Record same-source continuity at a known working path after restart and illustrate two conflicting confirmed source assignments. Narrow the transfer question to that unresolved case. |
 | 0.24 | 2026-11-26 | Codex (@imp researcher) | Keep an identity-ambiguous edit on its originating device while independent synchronizations proceed. Ask whether an interrupted upload must reuse verified data. |
 | 0.25 | 2026-11-26 | Codex (@imp researcher) | Record automatic resumption after a short interruption using verified received data. Ask how long the NAS should retain temporary upload data after prolonged inactivity. |
+| 0.26 | 2026-11-26 | Codex (@imp researcher) | Allow automatic cleanup of temporary upload data after prolonged inactivity, with the interval deferred. Ask which export should finish when a file changes during an active upload. |
