@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.20
+**Version:** 0.21
 
 **Last Updated:** 2026-11-26
 
@@ -61,6 +61,10 @@ When the evidence establishes that the owner renamed `draft.txt` to `final.txt`,
 In the first Windows release, File Explorer and ordinary applications open the source's current working version at its normal path. The owner sees one working file, without numbered copies or a version chooser. While offline, the device can open only the working contents it actually holds. When it reconnects, synchronization needs to recognize the revision on which a local edit was based and the revision currently selected on the server. That evidence lets MyBrain identify conflicting edits. It does not require a local history repository. If a conflict remains open, the previously selected current version retains its place regardless of arrival order. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
 Suppose the owner requests offline access to `Floor plan.pdf` when version 3 is current. While the download waits, version 4 becomes current for the same source. Once the selected source, destination, available space, effective policy and safeguards have been checked, the permitted download fetches version 4 without another confirmation. Opening the usual path then shows version 4. If the owner explicitly requests historical version 3, a separate retrieval entry point delivers its exact contents and leaves the working file on version 4. A separate application or web interface could provide historical access. The choice of interface is open. [Issue 17 acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+To work from the older floor plan, the owner retrieves version 3 separately, then deliberately saves or copies its contents over `Floor plan.pdf` at the usual working path. If MyBrain recognizes that replacement as an edit of the same source, ordinary authorized synchronization records it. With no conflict, version 5 becomes current with the exact contents of version 3. Versions 3 and 4 remain retrievable. Independent edits follow the conflict rules, and ambiguous source identity goes to the owner. This uses ordinary file operations and requires no dedicated restore command. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+Keep dependencies on the device's operating system and filesystem to the minimum needed for the agreed behavior. For this workflow, Windows supplies ordinary working-file access, observations of local changes, and Explorer integration for the server-only entry and retrieval on open. The rules for recognizing sources, applying policy, reconciling conflicts and retaining and retrieving exact versions must work independently of a particular shell or filesystem. [Issue 17 expected behavior](https://github.com/MikeyVK/MyBrain/issues/17)
 
 ### Owner decision on conflicting offline edits
 
@@ -144,8 +148,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Should the first release also let the owner make an earlier version's contents current again?** Suppose the owner opens historical version 3 of a floor plan through the separate history view while version 4 is current. Reading or downloading version 3 leaves the working file on version 4. Is that sufficient for v1, or should the owner also be able to choose an explicit action there that makes the contents of version 3 current again while preserving the recorded history, including version 4? [Issue 6 design candidate](../issue6/design.md)
-- Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
+- **What evidence lets MyBrain recognize an edit when a file at the same path is replaced?** A deliberate save over the floor plan should continue its source history. An independent file can also appear at a reused path. Which observations distinguish these cases, confirmed renames and independent copies, especially after missed events or a disconnected interval? A matching path or matching contents alone cannot establish continuity. [P20 on source identity](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p20-identity-state-and-exemplar-are-distinct)
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
@@ -155,7 +158,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on the scope of historical access in v1, source recognition, pre-transfer control and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on the evidence needed to recognize edits and copies across supported filesystems, pre-transfer control and confirmation recovery.
 
 ## Expected Results
 
@@ -199,3 +202,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.18 | 2026-11-26 | Codex (@imp researcher) | Record the editable fetch-on-open proposal for remaining files and a single plan confirmation. Ask whether a new download plan that cannot fit may be queued or should remain a draft. |
 | 0.19 | 2026-11-26 | Codex (@imp researcher) | Record the saved preference for confirmed waiting jobs or editable drafts when space is insufficient. Ask how a newer current revision affects a pending offline request. |
 | 0.20 | 2026-11-26 | Codex (@imp researcher) | Record ordinary Windows access to the current working version and separate exact historical retrieval. Ask whether restoring earlier contents as current belongs in v1. |
+| 0.21 | 2026-11-26 | Codex (@imp researcher) | Record ordinary replacement with retrieved historical contents as a new synchronized revision. Limit platform dependencies and clarify the open recognition question at a reused path. |
