@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.23
+**Version:** 0.24
 
 **Last Updated:** 2026-11-26
 
@@ -61,6 +61,8 @@ A drawing application saves an edit to `Floor plan.pdf` by writing a temporary f
 On restart, the laptop compares the file at its known registered working path with the last state confirmed for that device, then reconciles that source and path with the server's confirmed records. An authorized synchronization can compare contents when names, sizes and timestamps are insufficient. If the file cannot be read, verification stays pending. An index-only folder keeps its metadata-only scope. Changed contents at the same known path continue the existing source history by default, even if the owner put an unrelated file there while the client was stopped. Only a completed, authorized synchronization confirms the changed contents as a recoverable version. The check covers the state found on restart. Intermediate saves that never synchronized have no recovery guarantee. Concurrent edits of that same source follow the existing content-conflict policy. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
 A restart, changed timestamps, a different filesystem identifier or different bytes alone give MyBrain no reason to propose a different source. At a known registered path, an identity question requires concrete evidence of competing sources that reconciliation cannot resolve. For example, two devices can have confirmed different assignments for that path. The laptop last synchronized `Plan.pdf` as source A. While its client was stopped, the desktop synchronized a rename of A to `Plan-A.pdf`, then synchronized a separate source B at `Plan.pdf`. On restart, the laptop has local changes at the old path. Its last confirmation identifies A there, while the server identifies B there. If reconciliation cannot establish which source the local edit belongs to, MyBrain preserves the change and asks the owner before assigning the history. This comparison uses the recorded source assignments and requires no interpretation of the plan. [P22 on evidence for recognition](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p22-explicit-contracts-justify-recognition)
+
+While the laptop's `Plan.pdf` could belong to either A or B, MyBrain keeps the changed contents intact on the laptop. It holds the upload even if both sources separately allow transfer to the NAS. The NAS receives no temporary copy, neither history gains a version, and the pending change is not distributed. An incoming copy of B must wait if it could overwrite the local edit. A separate file whose synchronization is demonstrably independent can finish. Once the owner identifies the source, MyBrain rechecks the applicable authorization and safeguards. Only completed, authorized synchronization confirms the new version. [Issue 17 acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17) and [issue 9 decision D28](../issue9/synchronization-policy-and-probe-contract.md#policy-resolutions-accepted-on-2026-11-08)
 
 ### Owner decision on the working file and earlier versions
 
@@ -154,7 +156,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Where should the changed file wait when two confirmed source assignments still conflict?** In the `Plan.pdf` case above, suppose the NAS upload is independently authorized and passes the safeguards for either source A or source B. Should v1 keep the contents on the laptop until the owner identifies the source, or may the NAS receive them temporarily? Temporary receipt would confirm no registration or content version and would leave the bytes unavailable for publication or distribution until the identity is settled. Other work may continue when demonstrably independent. [Issue 9 decision D28](../issue9/synchronization-policy-and-probe-contract.md#policy-resolutions-accepted-on-2026-11-08)
+- **Must v1 resume a large interrupted transfer without resending data the NAS can verify?** The NAS has received 6 GB of an 8 GB video for a known source when the connection briefly drops. The file stays unchanged and the upload remains authorized. If the NAS can verify those 6 GB belong to the same contents, must reconnection send only the remaining 2 GB, or may MyBrain automatically restart the 8 GB upload from the beginning? The question makes no reuse guarantee for data that cannot be verified. In either case the partial upload stays unconfirmed until the entire version is complete.
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
@@ -164,7 +166,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on the evidence needed to compare a device's last confirmed state with the server after restart, where contents may wait when confirmed assignments conflict, and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on reconciliation against the last confirmed device and server state, resumption of interrupted content transfers and confirmation recovery.
 
 ## Expected Results
 
@@ -211,3 +213,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.21 | 2026-11-26 | Codex (@imp researcher) | Record ordinary replacement with retrieved historical contents as a new synchronized revision. Limit platform dependencies and clarify the open recognition question at a reused path. |
 | 0.22 | 2026-11-26 | Codex (@imp researcher) | Record same-source continuity after a fully observed replacement. Ask where authorized contents may wait when a gap leaves source identity ambiguous. |
 | 0.23 | 2026-11-26 | Codex (@imp researcher) | Record same-source continuity at a known working path after restart and illustrate two conflicting confirmed source assignments. Narrow the transfer question to that unresolved case. |
+| 0.24 | 2026-11-26 | Codex (@imp researcher) | Keep an identity-ambiguous edit on its originating device while independent synchronizations proceed. Ask whether an interrupted upload must reuse verified data. |
