@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.9
+**Version:** 0.10
 
 **Last Updated:** 2026-11-26
 
@@ -62,6 +62,12 @@ A desktop and a laptop start with the same order for 10 items. The desktop chang
 
 The owner can keep 12 as current or choose 15 so that the order opens with the laptop's value. Where the file format and available tools support it, the owner can compare the versions or save a manually combined result as a further version. MyBrain presents feasible choices with their effects and waits for the owner to resolve the conflict. The exact bytes of both synchronized inputs remain recoverable after any choice. [P36 on historical records and current views](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p36-enduring-identity-historical-records-and-current-views-are-distinct)
 
+### Owner decision on deleting working copies
+
+Suppose `Planning.xlsx` is synchronized to the laptop and desktop. The owner deletes it in Windows Explorer on the laptop. Once that deletion is established, synchronization removes the working entry from the folder on every participating device under its applicable policy. An offline desktop reconciles when it reconnects. If the desktop has an independent edit, MyBrain shows the conflict and recovery options and waits for the owner's choice before removing its working copy. An incomplete directory listing or an unreachable desktop provides insufficient evidence of deletion. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+If the owner chooses **Free up space on this device** on the laptop, only the local content copy is released. The desktop keeps its working copy. Both actions preserve the source registration and every previously synchronized version on the MyBrain server. Destroying retained history requires a separate explicit owner decision. [P16 on preservation and explicit destruction](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p16-preservation-by-default-and-explicit-destruction)
+
 ### File discovery and the cost of sharing it
 
 **Owner decision for v1.** Connecting a folder authorizes recursive indexing of its ordinary files and subfolders, including later additions. A newly created ordinary subfolder enters the shared index under the existing choice. Files whose names or locations must stay out of the index belong outside the connected folders. The owner deferred a separate system of subfolder index exclusions unless a concrete workflow requires keeping otherwise inseparable material together. Large caches raise questions about speed, storage and clutter. Their size alone does not establish a privacy requirement. Indexing alone authorizes neither content transfer nor source registration. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
@@ -110,7 +116,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **What happens to other working copies after a confirmed deletion in Windows Explorer?** Suppose the owner deletes a synchronized file from the laptop's connected folder. Should the deletion affect only the laptop, or should sync also remove the working copies from its other synchronized locations? The exact versions already retained by MyBrain have a separate destruction decision. [P16 on preservation and explicit destruction](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p16-preservation-by-default-and-explicit-destruction)
+- **Where should content history start when the owner moves a file to MyBrain?** Suppose a previous system such as OpenCloud holds three older versions of a budget. Must the first release import those versions so the owner can open them from MyBrain? Or may MyBrain's content history start at the first completed authorized synchronization to its server, with older versions accessible separately only if the previous system retains and serves them?
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
@@ -153,3 +159,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.7 | 2026-11-26 | Codex (@imp researcher) | Record the visible conflict, owner recovery choices and preservation of both synchronized edits. Ask how historical reference retrieval should offer a changed current target. |
 | 0.8 | 2026-11-26 | Codex (@imp researcher) | Correct the external-reference example and withdraw the question that assumed knowledge of a change to the manual. Only the recorded locator and its registration context supply this history. |
 | 0.9 | 2026-11-26 | Codex (@imp researcher) | Record recursive indexing within explicitly connected folders, revise the project example, and distinguish deletion of working copies from destruction of retained versions. |
+| 0.10 | 2026-11-26 | Codex (@imp researcher) | Record the effects of a synchronized deletion and local space release, including offline conflicts and preservation of server history. Make the historical-version migration question concrete. |
