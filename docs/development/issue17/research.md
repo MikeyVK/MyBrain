@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.12
+**Version:** 0.13
 
 **Last Updated:** 2026-11-26
 
@@ -41,7 +41,7 @@ The owner has settled three outcomes for files in scope. [Issue 17 expected beha
 
 | Owner action | What MyBrain can confirm |
 | --- | --- |
-| Index the file | Its observed location, time and permitted metadata can appear in the overview. Indexing alone creates no source registration or restorable content version. |
+| Index the file | The overview uses filesystem metadata such as name, location, reported size and available timestamps. Indexing leaves file contents unopened and computes no content fingerprint. It creates no source registration or restorable content version. |
 | Register the reference | The single v1 register confirms the locator and its registration context. If the recorded locator is updated, its history shows which address was recorded at each time. The reference contains no target bytes or evidence of a target content version. It cannot establish whether the target existed, still exists, was lost, is reachable now, or has changed or stayed the same. |
 | Synchronize the content to the MyBrain server | The first completed authorized synchronization registers the source. The captured contents start the file's MyBrain content history. If the register already recognizes a confirmed reference to the same source, the first content version belongs to that registration. Every completed content version remains exactly recoverable from the server after later edits and while the client is offline. The server may reuse previously stored data. Intermediate client edits that never completed synchronization have no server recovery guarantee. |
 
@@ -71,6 +71,8 @@ If the owner chooses **Free up space on this device** on the laptop, only the lo
 ### File discovery and the cost of sharing it
 
 **Owner decision for v1.** Connecting a folder authorizes recursive indexing of its ordinary files and subfolders, including later additions. A newly created ordinary subfolder enters the shared index under the existing choice. Files whose names or locations must stay out of the index belong outside the connected folders. The owner deferred a separate system of subfolder index exclusions unless a concrete workflow requires keeping otherwise inseparable material together. Large caches raise questions about speed, storage and clutter. Their size alone does not establish a privacy requirement. Indexing alone authorizes neither content transfer nor source registration. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+Take a 4 GB video in a folder connected only for indexing. Its name, location, reported size and available timestamps suffice to list it. The laptop leaves its 4 GB of content unread. If the owner later authorizes an action such as comparing two files by content, and that action needs a fingerprint, the laptop can read the files and compute it then. A local read or fingerprint calculation alone authorizes neither uploading file contents nor registering a source. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
 A Windows laptop can list an ordinary local folder and read each entry's name, attributes, reported file size and available timestamps without opening its contents. A folder entry supplies no recursive count or size. To report a total, the laptop must visit the eligible children or use an earlier observation with known coverage. A link or a virtual folder can lead elsewhere. Some providers fetch data when a directory is listed or a placeholder opened. The scope therefore matters **before** the client expands the folder. [FindFirstFileExW](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfileexw), [WIN32_FIND_DATAW](https://learn.microsoft.com/en-us/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataw) and [Windows file attributes](https://learn.microsoft.com/en-us/windows/win32/fileio/file-attribute-constants)
 
@@ -116,7 +118,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **What may the device read when a folder is connected only for indexing?** Suppose the folder already contains a 4 GB video. Should the device list its name, size, location and available timestamps by default, opening the contents only when a separately authorized action needs them? Or may indexing open each available file and read all its bytes locally to compute a content fingerprint for later comparison? Reading the video locally, sending its bytes to the MyBrain server and registering it as a source are separate actions.
+- **After freeing space on the laptop, how should the owner reopen a synchronized file?** Suppose the owner releases the local copy of `Planning.xlsx`. The other devices keep their working copies and the server retains the source and its versions. When the server is reachable, must the first release keep the name visible in Windows Explorer and fetch its contents when opened? Or is it sufficient to find the file in MyBrain and explicitly download it again? [Issue 9 Windows feasibility research](../issue9/independent-windows-nas-sync-feasibility.md#responsibilities-both-paths-must-satisfy)
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
@@ -127,7 +129,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on the scope of local file reads, source recognition, pre-transfer control and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on how the owner reopens a file after freeing local space, source recognition, pre-transfer control and confirmation recovery.
 
 ## Expected Results
 
@@ -163,3 +165,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.10 | 2026-11-26 | Codex (@imp researcher) | Record the effects of a synchronized deletion and local space release, including offline conflicts and preservation of server history. Make the historical-version migration question concrete. |
 | 0.11 | 2026-11-26 | Codex (@imp researcher) | Record the start of file content history at first completed synchronization, defer import of earlier versions, and identify the open choice about overlapping sync services during a folder transition. |
 | 0.12 | 2026-11-26 | Codex (@imp researcher) | Record standalone startup with one active sync service per working folder. Replace the handover question with the open choice about local content reads during indexing. |
+| 0.13 | 2026-11-26 | Codex (@imp researcher) | Record filesystem-only metadata reads during indexing and fingerprints for specific authorized actions. Ask how the owner reopens a file after freeing local space. |
