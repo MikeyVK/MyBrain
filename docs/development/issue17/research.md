@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.21
+**Version:** 0.22
 
 **Last Updated:** 2026-11-26
 
@@ -52,9 +52,13 @@ The earlier decisions on offline requests, destinations and confirmation still a
 - The [subsequent owner decision](https://github.com/MikeyVK/MyBrain/issues/17#issuecomment-7124190366) sets one register as the confirmation authority in v1. Multiple synchronization devices and offline queuing are supported. Distributed-register work is out of scope now; it remains a future possibility without compatibility promises.
 - After a confirmation is lost following submission, automatically recover the existing confirmation or safely resume the same authorized request when it cannot duplicate a source. Recovery of a synchronized version must also avoid duplicating that version. If the service is temporarily unreachable, remain pending and recheck. Ask the owner only when source identity is ambiguous; show **Registered** only on register confirmation.
 
-### Owner decision on renames and independent copies
+### Owner decisions on renames, independent copies and replacements
 
 When the evidence establishes that the owner renamed `draft.txt` to `final.txt`, MyBrain automatically keeps the existing source and its history under the new name. When the evidence establishes an independent copy, MyBrain automatically starts a separate history for it upon registration. Its first version may contain the same bytes as the original. If all MyBrain observed was that `draft.txt` disappeared and `final.txt` appeared with matching content, both explanations remain possible. MyBrain asks the owner which history applies only when the evidence leaves the source identity ambiguous. [Issue 17 expected behavior](https://github.com/MikeyVK/MyBrain/issues/17) and [P20 on continuing identity](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p20-identity-state-and-exemplar-are-distinct)
+
+A drawing application saves an edit to `Floor plan.pdf` by writing a temporary file and replacing the registered working file at its existing path. When the client observes that complete replacement, MyBrain automatically continues the same source, even if the filesystem assigns a different file identifier. Completed, authorized synchronization of the changed contents adds a recoverable version. Concurrent edits remain subject to the conflict rules. Indexing alone still creates no source or content version. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+After a gap, the client may see only what now occupies that path. Reusing a path or finding matching bytes alone cannot distinguish an edit from an independent file. If the available evidence still supports both explanations, MyBrain asks the owner before assigning the history. Design must identify which observations on each supported device establish a complete replacement and which admit only an uncertain result. [P22 on evidence for recognition](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p22-explicit-contracts-justify-recognition)
 
 ### Owner decision on the working file and earlier versions
 
@@ -148,7 +152,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **What evidence lets MyBrain recognize an edit when a file at the same path is replaced?** A deliberate save over the floor plan should continue its source history. An independent file can also appear at a reused path. Which observations distinguish these cases, confirmed renames and independent copies, especially after missed events or a disconnected interval? A matching path or matching contents alone cannot establish continuity. [P20 on source identity](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p20-identity-state-and-exemplar-are-distinct)
+- **May an authorized upload reach the NAS while the file's identity is unresolved?** After a gap, the client finds changed bytes at `Floor plan.pdf`. It could be an edit of the registered floor plan or an independent file at the same path. Suppose the transfer to this NAS is authorized and the safeguards are satisfied under either interpretation. Should v1 hold this file's contents on the device until the owner identifies it, or may the NAS receive the bytes temporarily? Temporary receipt would leave the existing source history untouched. Until identity is settled, it would confirm neither a registration nor a version for the pending file, and the contents would remain unpublished and unavailable for further distribution. Other work may continue only when demonstrably independent. [Issue 9 decision D28](../issue9/synchronization-policy-and-probe-contract.md#policy-resolutions-accepted-on-2026-11-08)
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
@@ -158,7 +162,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on the evidence needed to recognize edits and copies across supported filesystems, pre-transfer control and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on the platform evidence for complete observation, what may be transferred while source identity remains unresolved, and confirmation recovery.
 
 ## Expected Results
 
@@ -203,3 +207,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.19 | 2026-11-26 | Codex (@imp researcher) | Record the saved preference for confirmed waiting jobs or editable drafts when space is insufficient. Ask how a newer current revision affects a pending offline request. |
 | 0.20 | 2026-11-26 | Codex (@imp researcher) | Record ordinary Windows access to the current working version and separate exact historical retrieval. Ask whether restoring earlier contents as current belongs in v1. |
 | 0.21 | 2026-11-26 | Codex (@imp researcher) | Record ordinary replacement with retrieved historical contents as a new synchronized revision. Limit platform dependencies and clarify the open recognition question at a reused path. |
+| 0.22 | 2026-11-26 | Codex (@imp researcher) | Record same-source continuity after a fully observed replacement. Ask where authorized contents may wait when a gap leaves source identity ambiguous. |
