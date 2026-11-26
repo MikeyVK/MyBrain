@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.16
+**Version:** 0.17
 
 **Last Updated:** 2026-11-26
 
@@ -76,7 +76,9 @@ Freeing space on the laptop leaves the desktop's working copy untouched. Both de
 
 Suppose the owner connects the existing `Projects` server folder to an empty folder on a second, authorized Windows laptop. The integrated wizard first shows which contents the applicable group rules make available offline, which are on demand, and where any explicit device exceptions apply. For example, a group may keep current projects offline and archives on demand, while a recorded exception keeps archived maps offline on this laptop. The wizard identifies the origin of each setting. Compatible group rules combine and conflicting group instructions go to the owner. [Issue 9 group policy](../issue9/synchronization-policy-and-probe-contract.md#reconciliation-and-group-policy)
 
-The owner can accept that plan, choose the entire folder for offline use, or select a narrower set. A change for this laptop is shown as a device-specific choice. On-demand entries remain visible in Explorer and open from the server when reachable. Before confirmation, the wizard summarizes which contents will be fetched, their count and total size, and applies the existing bulk safeguards. The offline choice leaves the connected folder's index scope and other devices' policy intact. The default for items unmatched by a rule remains open. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+In the first Windows release, the owner starts with a concise summary of the effective plan for this device. The file list stays collapsed. The owner can accept a complete plan from this summary, choose the entire folder for offline use, or follow a clearly visible option to choose specific subfolders and files. Detailed choices appear on request, with a short, direct route to the items. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
+
+For a site visit, the owner opens the targeted selection, chooses the whole `Visits` subfolder and adds just `Drawings/Site plan.pdf` in the same flow. One summary shows the combined effect of the inherited settings and the selections for this laptop, including which files will be fetched, their count and total size. The existing bulk safeguards apply before confirmation. Entries assigned on-demand access stay visible in Explorer for retrieval on open. The choices leave the connected folder's index scope and other devices' policies intact.
 
 ### File discovery and the cost of sharing it
 
@@ -128,7 +130,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **How precisely should the owner be able to choose what is available offline?** Before a visit, the owner wants one site plan from a folder full of drawings. Must the first Windows release allow selecting an individual file as well as a subfolder for offline use on that laptop?
+- **What should the wizard do with the remaining files on a new device?** Suppose the owner has selected the visit materials and some server files fall outside every applicable group rule, device rule and explicit selection. Should the confirmation summary propose server-only access for those files, with retrieval on open? Or should the wizard require one explicit choice covering that group of files before the owner can proceed? Either choice leaves the matched rules and explicit selections in effect.
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
@@ -139,7 +141,7 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 **Standalone first release.** Each synchronized working folder has one active service managing its content transfers. MyBrain can start with a folder that already contains ordinary files. For example, connecting a folder with an existing budget makes it eligible for the shared index. The owner can register its reference while the content stays local. Its first completed authorized synchronization to the MyBrain server supplies content version 1, and a later completed edit supplies version 2. Earlier index observations and reference registrations have their own histories. [Issue 17 expected behavior and acceptance criteria](https://github.com/MikeyVK/MyBrain/issues/17)
 
-MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on the smallest offline selection a device should support, source recognition, pre-transfer control and confirmation recovery.
+MyBrain requires no previous system. Migration tools, a coordinated handover between services, overlapping independent synchronization of the same working folder, and import of older content versions are outside v1. If an earlier system holds older versions, they remain accessible there only while it retains and serves them. Research continues on how the wizard handles files with no applicable availability rule or selection, source recognition, pre-transfer control and confirmation recovery.
 
 ## Expected Results
 
@@ -179,3 +181,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.14 | 2026-11-26 | Codex (@imp researcher) | Require a visible server-only Explorer entry and retrieval on open in the first Windows release. Ask how long retrieved contents should remain on that device. |
 | 0.15 | 2026-11-26 | Codex (@imp researcher) | Record retention of retrieved contents until explicit local space release. Ask what the wizard should propose for an existing server folder on a second device. |
 | 0.16 | 2026-11-26 | Codex (@imp researcher) | Record inherited availability, device exceptions and whole-folder or targeted offline choices. Ask whether individual files must be selectable. |
+| 0.17 | 2026-11-26 | Codex (@imp researcher) | Record summary-first selection of whole folders, subfolders and individual files on Windows. Ask how to present server items without an applicable rule or explicit choice. |
