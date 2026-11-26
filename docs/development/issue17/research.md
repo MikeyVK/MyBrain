@@ -4,7 +4,7 @@
 
 **Status:** Draft — research dialogue starting point
 
-**Version:** 0.6
+**Version:** 0.7
 
 **Last Updated:** 2026-11-26
 
@@ -56,6 +56,12 @@ The earlier decisions on offline requests, destinations and confirmation still a
 
 When the evidence establishes that the owner renamed `draft.txt` to `final.txt`, MyBrain automatically keeps the existing source and its history under the new name. When the evidence establishes an independent copy, MyBrain automatically starts a separate history for it upon registration. Its first version may contain the same bytes as the original. If all MyBrain observed was that `draft.txt` disappeared and `final.txt` appeared with matching content, both explanations remain possible. MyBrain asks the owner which history applies only when the evidence leaves the source identity ambiguous. [Issue 17 expected behavior](https://github.com/MikeyVK/MyBrain/issues/17) and [P20 on continuing identity](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p20-identity-state-and-exemplar-are-distinct)
 
+### Owner decision on conflicting offline edits
+
+A desktop and a laptop start with the same order for 10 items. The desktop changes the quantity to 12 and synchronizes. That version is current when the laptop synchronizes its independent change from 10 to 15. Both completed versions belong to the same source. While the conflict remains open, opening the order still shows 12 by default. MyBrain flags the unresolved conflict and explains that the two edits started from 10. Arrival order cannot tell the owner which quantity was intended. [Issue 17 expected behavior](https://github.com/MikeyVK/MyBrain/issues/17)
+
+The owner can keep 12 as current or choose 15 so that the order opens with the laptop's value. Where the file format and available tools support it, the owner can compare the versions or save a manually combined result as a further version. MyBrain presents feasible choices with their effects and waits for the owner to resolve the conflict. The exact bytes of both synchronized inputs remain recoverable after any choice. [P36 on historical records and current views](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p36-enduring-identity-historical-records-and-current-views-are-distinct)
+
 ### File discovery and the cost of sharing it
 
 A Windows laptop can list an ordinary local folder and read each entry's name, attributes, reported file size and available timestamps without opening its contents. A folder entry supplies no recursive count or size. To report a total, the laptop must visit the eligible children or use an earlier observation with known coverage. A link or a virtual folder can lead elsewhere. Some providers fetch data when a directory is listed or a placeholder opened. The scope therefore matters **before** the client expands the folder. [FindFirstFileExW](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfileexw), [WIN32_FIND_DATAW](https://learn.microsoft.com/en-us/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataw) and [Windows file attributes](https://learn.microsoft.com/en-us/windows/win32/fileio/file-attribute-constants)
@@ -102,11 +108,11 @@ The eventual architecture affects the Windows owner workflow and policy, NAS cus
 
 ## Open Questions
 
-- **Which version should open by default after two devices change the same source offline?** The laptop and desktop both start with Monday's version. On Tuesday the laptop changes a quantity to 12 and the desktop changes it to 15. Both edits later complete synchronization to the server, so both versions must remain exactly recoverable. Should MyBrain ask the owner to choose the current version, or may an agreed rule choose one automatically? [P36 on historical records and current views](../../architecture/decisions/0001-digital-brain-foundational-principles.md#p36-enduring-identity-historical-records-and-current-views-are-distinct)
+- **If the requested historical content of a reference is unavailable, how should the owner open today's file?** On Monday the owner registers only a reference to a manual. On Friday that location holds a revised manual. The owner can open the current target directly when that is what they request. For “open Monday's version”, MyBrain can show Monday's reference and report that the exact historical bytes are unavailable. Should opening Friday's manual from that result require a separate, explicit choice?
 - Which observations reliably demonstrate a rename or an independent copy on each supported client, particularly after missed notifications or an offline interval?
 - What information establishes the pre-transfer hold and later verified NAS placement across supported entry paths?
 - When a new subfolder first appears, may the client list its children, share only a summary, or disclose individual names? When does the shared per-file overview begin?
-- What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues? How should retrieval describe a missing or changed target for a reference-only registration?
+- What completion and receipt evidence lets the server return each synchronized version exactly and recover its original confirmation on retry, including across devices and offline queues?
 - How do offline edits, policy revisions, device/group scope, conflicts and bulk offerings reconcile without silent permission or false completion?
 - What compatibility and migration strategy fits synchronization, registration, retrieval and custody, including consumer impact and recovery costs?
 - How will required components and dependencies satisfy open-source and owner-sovereignty requirements on Windows and NAS hosts?
@@ -143,3 +149,4 @@ A later reviewed architecture can explain which discovery details each device ne
 | 0.4 | 2026-11-26 | Codex (@imp researcher) | Compare discovery, metadata sharing, content transfer and database growth in three everyday workflows, including excluded folders and offline devices. |
 | 0.5 | 2026-11-26 | Codex (@imp researcher) | Record source registration on first completed server sync and exact server recovery of each completed version. Update the file journeys and identify source continuity as the next question. |
 | 0.6 | 2026-11-26 | Codex (@imp researcher) | Record source continuity through a demonstrated rename, a separate history for an independent copy, and the open choice of current version after divergent offline edits. |
+| 0.7 | 2026-11-26 | Codex (@imp researcher) | Record the visible conflict, owner recovery choices and preservation of both synchronized edits. Ask how historical reference retrieval should offer a changed current target. |
