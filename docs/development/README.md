@@ -3,8 +3,8 @@
 # Development issue index
 
 **Status:** MAINTAINED — issue navigation
-**Version:** 1.11
-**Last Updated:** 2026-11-23
+**Version:** 1.12
+**Last Updated:** 2026-11-30
 
 ## Purpose
 
@@ -27,6 +27,7 @@ Consolidated by issue 10 from pinned source revisions, with later issue entrypoi
 | 9 | [Synchronization research and evidence guide](issue9/research.md#evidence-guide), [behavioral test contract](issue9/synchronization-policy-and-probe-contract.md#current-behavioral-probe-contract) | Windows CLI and GUI experiments cover parts of three contract cases. Nineteen await execution. Client, synchronization engine and server strategy remain open. |
 | 10 | [Consolidation boundary](issue10/research.md), [import evidence](issue10/implementation-evidence.md), [validation](issue10/validation.md), [handover](issue10/documentation.md) | Consolidated source snapshots; original issue statuses retained |
 | 12 | [Research closeout](issue12/documentation.md), [research](issue12/research.md), [App-only concept](issue12/design.md), [web-gap evidence](issue12/web-backend-gap-research.md) | Research-only closeout snapshot; default-disabled helper source preserved and offline-tested; concept unimplemented, full App coverage unproved |
+| 17 | [v1 research](issue17/research.md), [design](issue17/design.md), [delivery plan](issue17/planning.md), [validation](issue17/validation.md) | Reviewed architecture and verified issue handoff. Product implementation and platform qualification follow in [#18–#42](https://github.com/MikeyVK/MyBrain/issues/17#implementation-epics). |
 
 ## Shared conceptual baseline
 
@@ -48,3 +49,4 @@ The [foundational ADR](../architecture/decisions/0001-digital-brain-foundational
 | 1.9 | 2026-11-08 | Codex (@imp researcher) | Index R4 background GUI evidence with W01/W02/P01 partial coverage, nineteen unrun cases and unchanged active RAM-only retention. |
 | 1.10 | 2026-11-08 | Codex (@imp researcher) | Index R5 filter-loss/restoration and retained-policy restart while preserving partial contracts and GUI-control/RAM-retention limits. |
 | 1.11 | 2026-11-23 | Codex (@imp researcher) | Direct issue 9 readers to the consolidated evidence guide and behavioral contract. |
+| 1.12 | 2026-11-30 | Codex (@imp documenter) | Index the v1 architecture and verified issue handoff. |
