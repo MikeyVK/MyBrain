@@ -1,11 +1,13 @@
 # MyBrain
 
-MyBrain is a research-stage project for a sovereign AI second brain: an environment
-that connects original sources, knowledge, current obligations and authorized
-execution across personal and business contexts.
+MyBrain is a project for a sovereign digital brain. Its long-term aim is to connect
+original sources, knowledge, current obligations and authorized execution across
+personal and business contexts.
 
-Case management is the first application candidate. Scope, migration strategy,
-application stack, hosting and model processing remain research questions.
+The first planned release covers owner-hosted storage, source registration and
+synchronization. The [v1 design](docs/development/issue17/design.md) describes
+the architecture. The [delivery plan](docs/development/issue17/planning.md) assigns
+implementation and platform verification to the corresponding issues.
 
 ## Start here
 
