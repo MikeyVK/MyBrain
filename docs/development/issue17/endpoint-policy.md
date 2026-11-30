@@ -4,7 +4,7 @@
 
 **Status:** Design proposal for independent review
 
-**Version:** 1.0
+**Version:** 1.1
 
 **Last Updated:** 2026-11-30
 
@@ -22,12 +22,12 @@ Use the scalar, incarnation, operation ID, attempt and replay conventions in the
 
 | Boundary | Contract |
 | --- | --- |
-| POST /sync/v1/devices/{id}/observations | Bounded batch of (root, scan ID, seq, locator under root, kind, attributes, size?, times?, native evidence?, coverage, last-seen, effective rule revision). Report actual scope and stale/partial reason. Each (device,root,scan,seq) is unique; incompatible replay fails. Never infer a source from this message. |
+| POST /sync/v1/devices/{id}/observations | Bounded batch of (root, scan ID, seq, locator under root, kind, attributes, size?, times?, native evidence?, coverage, last-seen, effective rule revision). Report actual scope and stale/partial reason. Each (device,root,scan,seq) is unique; incompatible replay fails. An observation alone neither registers a source nor confirms direct membership. A separately authorized ConfirmDirectMembership/1 may cite positive scoped evidence and stable registered identities through the [registrar](design.md#command-and-read-interfaces). |
 | POST /sync/v1/offerings | Bounded control metadata: one owner intent covering related roots/subtrees, action/destination, frozen member set or approved continuing predicate, counts, additional size and coverage. A large manifest is sent in pages of metadata with ordinal and digest, followed by a seal. No automatic approval of the first page. |
 | POST /sync/v1/policy/preview | Pure read using base revision, effective admin epoch, target group/device and normalized selectors. Return action/destination, inherited/exception origins, last-known coverage, hold reasons, bulk estimates, independent effects and preview fingerprint. No activation or queued transfer from preview. |
 | PUT /sync/v1/policy/decisions/{id} | Owner explicitly confirms preview hash, selected effects/scope, source base and transition handling. Validate auth and CAS parent/epoch. Distinct outcomes draft, confirmed-pending, effective-on-device (ack with installed revision). A stale basis or changed effect returns re-evaluation with both versions intact. |
 | POST /sync/v1/admin/takeover | Owner explicitly confirms takeover of unreachable administrator against observed epoch. NAS increments epoch while preserving prior drafts and operation IDs. Pending changes from older epoch must reconcile with the current base; no last-writer-wins. |
-| POST /sync/v1/placements/{device}/ack | Keyed by source, target root, materialization intent and basis including selected revision. State may be wanted, waiting, fetching, verified-local, server-only, removed or conflict. Includes covered ranges/length, evidence and presence timestamp. Availability is per device, version and destination. |
+| POST /sync/v1/placements/{device}/ack | Keyed by source, target root, materialization intent and basis including selected revision. State may be wanted, waiting, fetching, verified-local, server-only, removed or conflict. Reject a stale or uncertified requested publication; check current device/root/action grant before reading or acknowledging placement. Includes covered ranges/length, evidence and presence timestamp. Availability is per device, version and destination. |
 
 Root identity is (endpoint, owner-approved location, stable local binding). Local adapter maps opaque root/entry IDs to OS handles. Validate root containment at resolution/open/use, block traversal, ambiguous case/Unicode collisions, nested provider escapes and unexpected reparse/hard-link aliases. Preserve names exactly in observations; never resolve arbitrary raw paths from web RPC. A symlink/junction or virtual provider that may fetch bytes on enumeration must have a supported separately approved boundary before expansion. Avoid unsupported roots in the chooser or explain why they are paused. Unknown child names outside approval never enter receipts, analytics or diagnostic logs. [Windows file attributes](https://learn.microsoft.com/en-us/windows/win32/fileio/file-attribute-constants).
 
@@ -36,6 +36,8 @@ A connected ordinary subtree is recursive, including new ordinary descendants. N
 ## Decision evaluation and offline management
 
 The policy kernel consumes typed technical inputs only: root, device/group, scoped relative name/pattern, available attributes, action, destination, network allowance, offered count/size, cumulative allowance and scope coverage. Outputs are permit, hold(reason), require-owner(reason) or independent actions. Version the evaluator with its schema. Both NAS and native sender validate each content boundary; a compromised authorized host is outside this guarantee. Share evaluation vectors and version IDs across the Go service/agent. The web UI renders the service/agent preview and cannot assert a grant by changing a field. Explicit indexing, locator registration, eligible distribution and working availability remain separate capabilities. An authorized completed NAS file sync itself registers or extends a source. The OpenCloud-native packaging and independent admission of a *completed NAS file sync* in issue 9 D03/D36 are superseded here. D06 discovery/lifecycle and the remainder of its [decision and probe contract](../issue9/synchronization-policy-and-probe-contract.md) remain binding.
+
+At the NAS all source-bearing endpoint control/output uses the [bounded release contract](design.md#command-and-read-interfaces) and upload bodies use the [per-unit ingress contract](transfer-contract.md#wire-and-authority). An outbox record or paired-device credential alone cannot bypass current scope, re-use a previous receipt or hydrate a revoked source. Re-evaluate a publisher's certified basis and current action permissions when dispatching a projection and before handing its bounded release units to transport. A connected device's rule change becomes effective at the acknowledged installation boundary; the NAS denies further units under a revoked server grant from its own revocation commit.
 
 | Owner policy | Enforceable behavior |
 | --- | --- |
@@ -68,4 +70,5 @@ Separately, request explicit document-tree access to a user-selected supported l
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
+| 1.1 | 2026-11-30 | Codex (@imp designer) | Bind endpoint observations, placement and worker release to current scope and confirmed publication. |
 | 1.0 | 2026-11-30 | Codex (@imp designer) | Specify the v1 architecture and its acceptance obligations. |
