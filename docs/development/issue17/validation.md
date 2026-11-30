@@ -2,8 +2,10 @@
 
 # Validation of the MyBrain v1 architecture handoff
 
-**Status:** DRAFT — Independent QA requested  
-**Version:** 1.0  
+**Status:** DRAFT — Independent QA requested
+
+**Version:** 1.0
+
 **Last Updated:** 2026-11-30
 
 ## Purpose
