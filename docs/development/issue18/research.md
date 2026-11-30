@@ -64,7 +64,7 @@ The owner-approved issue 17 strategy and reviewed v1 design are inherited, not n
 
 Alternatives and trade-offs from the pinned design: database-only bytes simplify integrity but increase large-object and temporary-space costs; filesystem-only history lacks atomic register and receipt authority. A separate sync engine or OpenCloud intake could duplicate authority or bypass the first-byte hold; their integration is not proven. The selected split incurs ownership of consistency, backup, platform qualification and operations. Do not replace it silently if target evidence fails; reopen the affected boundary through Co.
 
-The inherited v1 boundary is one product share and one source of truth on the NAS. Closed, versioned reviewed contracts define compatibility between REG and its consumers. The storage core remains independent of semantics and business content; interpretation is a separate consumer responsibility.
+The inherited v1 boundary is one confirming registry on the owner-hosted NAS, with exclusive MyBrain management for each deliberately connected synchronization location. The reviewed sources set no maximum number of shares or roots. Closed, versioned reviewed contracts define compatibility between REG and its consumers. The storage core remains independent of semantics and business content; interpretation is a separate consumer responsibility.
 
 ## Expected Results
 
