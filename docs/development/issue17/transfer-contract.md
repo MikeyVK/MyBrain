@@ -4,7 +4,7 @@
 
 **Status:** Design proposal for independent review
 
-**Version:** 1.1
+**Version:** 1.2
 
 **Last Updated:** 2026-11-30
 
@@ -17,6 +17,8 @@ Define what may cross the content boundary, how confirmed versions survive failu
 One job may have several attempts. A scoped control message can describe a file before its contents are authorized. Only a server permit plus the sender's effective permission admits content. Only a certified registry publication confirms a retained version.
 
 ## Wire and authority
+
+The HTTP façade dispatches authorized command effects and separately reads an immutable status/receipt for the response. A replay/status GET only observes the durable publication frontier. The autonomous publisher command owns certification and recovery. See [command and read ports](design.md#command-and-read-interfaces), [certified time](design.md#stored-evidence-and-confirmation-time) and [validated NAS bootstrap](design.md#configuration-and-startup).
 
 Use authenticated HTTPS on an owner-controlled endpoint. The sync façade owns /sync/v1. Control endpoints accept bounded, strict UTF-8 JSON only. The first control request contains no file body, arbitrary extension data, thumbnail, upload multipart field or digest from an index-only scan. Configure front-end/proxy routes to reject unsolicited bodies before buffering or forwarding them. Authentication of a device is necessary but grants no discretionary access to roots or payloads. The supported clients never read or send selected file bytes before the applicable policy and bulk gate. A malicious peer can emit packets without permission: the NAS contract is rejection without application acceptance, staging or request-body logging.
 
@@ -77,5 +79,6 @@ Crash before retention: resume or retire temp only. After retention but before t
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
-| 1.1 | 2026-11-30 | Codex (@imp designer) | Separate managed entries and web submissions and define per-unit ingress, certified receipt and replay. |
 | 1.0 | 2026-11-30 | Codex (@imp designer) | Specify the v1 architecture and its acceptance obligations. |
+| 1.1 | 2026-11-30 | Codex (@imp designer) | Separate managed entries and web submissions and define per-unit ingress, certified receipt and replay. |
+| 1.2 | 2026-11-30 | Codex (@imp designer) | Separate transport replies from commands and reference the publisher and bootstrap contracts. |

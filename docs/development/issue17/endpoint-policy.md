@@ -4,7 +4,7 @@
 
 **Status:** Design proposal for independent review
 
-**Version:** 1.1
+**Version:** 1.2
 
 **Last Updated:** 2026-11-30
 
@@ -34,6 +34,8 @@ Root identity is (endpoint, owner-approved location, stable local binding). Loca
 A connected ordinary subtree is recursive, including new ordinary descendants. No additional strict per-subfolder index exclusion system in v1. Keep private/must-never-index material outside enrolled roots. A sync exclusion holds content even when the shared index has its allowed name. Use basic filesystem metadata only for routine indexing. A distinct approved operation that genuinely requires a fingerprint may open contents. A manual reference to a removable medium confirms a versionable locator only. Offline devices supply their previously reported scope and last-known time. Sampling or expected counts never prove a whole directory scanned. Use full enumeration within positive bounds and event-triggered rescans; mark coverage unknown after overflow, access errors or interrupted scans and revalidate pending operations. [Directory enumeration](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfileexw) and [change notifications](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw).
 
 ## Decision evaluation and offline management
+
+Agent startup receives validated immutable bootstrap views. Owner rules, approvals and private drafts are durable versioned data. The shared web bundle consumes a validated capability view from its current origin. A preview/search query has no write or dispatch capability. Policy changes use explicit commands; the HTTP façade obtains their current acknowledgment through a separate query. See the [composition and startup contract](design.md#configuration-and-startup).
 
 The policy kernel consumes typed technical inputs only: root, device/group, scoped relative name/pattern, available attributes, action, destination, network allowance, offered count/size, cumulative allowance and scope coverage. Outputs are permit, hold(reason), require-owner(reason) or independent actions. Version the evaluator with its schema. Both NAS and native sender validate each content boundary; a compromised authorized host is outside this guarantee. Share evaluation vectors and version IDs across the Go service/agent. The web UI renders the service/agent preview and cannot assert a grant by changing a field. Explicit indexing, locator registration, eligible distribution and working availability remain separate capabilities. An authorized completed NAS file sync itself registers or extends a source. The OpenCloud-native packaging and independent admission of a *completed NAS file sync* in issue 9 D03/D36 are superseded here. D06 discovery/lifecycle and the remainder of its [decision and probe contract](../issue9/synchronization-policy-and-probe-contract.md) remain binding.
 
@@ -70,5 +72,6 @@ Separately, request explicit document-tree access to a user-selected supported l
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
-| 1.1 | 2026-11-30 | Codex (@imp designer) | Bind endpoint observations, placement and worker release to current scope and confirmed publication. |
 | 1.0 | 2026-11-30 | Codex (@imp designer) | Specify the v1 architecture and its acceptance obligations. |
+| 1.1 | 2026-11-30 | Codex (@imp designer) | Bind endpoint observations, placement and worker release to current scope and confirmed publication. |
+| 1.2 | 2026-11-30 | Codex (@imp designer) | Tie endpoint startup and policy authority to the common configuration and command/query boundaries. |
