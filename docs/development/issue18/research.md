@@ -2,8 +2,10 @@
 
 # REG - NAS register, authority and retained storage
 
-**Status:** Research draft for independent review  
-**Version:** 1.0  
+**Status:** Research draft for independent review
+
+**Version:** 1.0
+
 **Last Updated:** 2026-11-30
 
 ## Purpose
