@@ -2,8 +2,10 @@
 
 # Endpoint, policy and synchronization contracts
 
-**Status:** Design proposal for independent review  
-**Version:** 1.0  
+**Status:** Design proposal for independent review
+
+**Version:** 1.0
+
 **Last Updated:** 2026-11-30
 
 ## Purpose
