@@ -1,0 +1,767 @@
+# pgmcp:v1 id=yaml_configuration pv=1.0.0 pf=PLMSEYmswjuR9tyD sf=WI5iXHBKVOU91bYE
+
+# Bounded credential-free synthetic runner suitability proposal. Literal source parts are data; verify the complete reviewed body before execution. No D2 verdict.
+
+"name": "PGMCP native first suitability"
+"on":
+  "push":
+    "branches":
+    - "feature/24-reg-01-native-runner-suitability"
+    "paths":
+    - ".github/workflows/pgmcp-native-suitability.yml"
+  "workflow_dispatch": {}
+"permissions": {}
+"concurrency":
+  "group": "pgmcp-native-first-suitability"
+  "cancel-in-progress": false
+"jobs":
+  "native":
+    "runs-on": "windows-2025"
+    "timeout-minutes": 20
+    "steps":
+    - "name": "Write literal reviewed source part 01 as data"
+      "shell": "pwsh"
+      "env":
+        "PGMCP_LITERAL_PART": |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Set-StrictMode -Version Latest
+          $taskId = [Guid]::NewGuid().ToString('N')
+          $runnerTemp = [IO.Path]::GetFullPath($env:RUNNER_TEMP)
+          $systemRoot = [IO.Path]::GetFullPath($env:SystemRoot)
+          $trackingId = $env:RUNNER_TRACKING_ID
+          $git = 'C:\Program Files\Git\cmd\git.exe'
+          $taskRoot = Join-Path $runnerTemp ('pgmcp-native-' + $taskId)
+          $ownedRules = [Collections.Generic.List[string]]::new()
+          $failures = [Collections.Generic.List[string]]::new()
+          $created = $false
+          $sdkMayHaveStarted = $false
+          $shutdownConfirmed = $false
+          $testsPassed = $false
+          $report = Join-Path $taskRoot 'completion.json'
+          $utf8 = [Text.UTF8Encoding]::new($false)
+
+          function Write-Exact([string]$Path, [string]$Text) {
+            [IO.File]::WriteAllText($Path, $Text.Replace(([string][char]13), ''), $utf8)
+          }
+          function Native([string]$Exe, [string[]]$Arguments) {
+            & $Exe @Arguments
+            if ($LASTEXITCODE -ne 0) { throw 'native_command_failed' }
+          }
+          function Fetch-Checked([string]$Url, [string]$Path, [string]$Sha) {
+            if ($Sha -cnotmatch '^[0-9a-f]{64}$') { throw 'invalid_artifact_hash' }
+            $uri = [Uri]$Url
+            if ($uri.Scheme -ne 'https' -or
+                $uri.Host -notin @('files.pythonhosted.org','www.python.org','github.com')) {
+              throw 'invalid_artifact_origin'
+            }
+            $handler = [Net.Http.HttpClientHandler]::new()
+            $handler.UseProxy = $false
+            $handler.UseDefaultCredentials = $false
+            $http = [Net.Http.HttpClient]::new($handler)
+            $http.Timeout = [TimeSpan]::FromSeconds(90)
+            # Downloads have a reviewed public origin and SHA-256; no credentials or headers.
+            $bytes = $http.GetByteArrayAsync($Url).GetAwaiter().GetResult()
+            $http.Dispose()
+            $handler.Dispose()
+            [IO.File]::WriteAllBytes($Path, $bytes)
+            if ((Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Sha) {
+              throw 'artifact_hash_mismatch'
+            }
+          }
+
+          try {
+            Import-Module NetSecurity -ErrorAction Stop
+            if (-not $trackingId -or -not (Test-Path -LiteralPath $git -PathType Leaf)) {
+              throw 'runner_prerequisite'
+            }
+            if (Test-Path -LiteralPath $taskRoot) { throw 'temporary_root_collision' }
+            New-Item -ItemType Directory -Path $taskRoot | Out-Null
+            $created = $true
+            $wheelRoot = Join-Path $taskRoot 'wheels'
+            $buildRoot = Join-Path $taskRoot 'built'
+            $profileRoot = Join-Path $taskRoot 'profile'
+            $tempRoot = Join-Path $taskRoot 'temp'
+            $appData = Join-Path $profileRoot 'AppData\Roaming'
+            $localAppData = Join-Path $profileRoot 'AppData\Local'
+            foreach ($dir in @($wheelRoot,$buildRoot,$profileRoot,$tempRoot,$appData,$localAppData)) {
+              New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            }
+            $globalConfig = Join-Path $taskRoot 'empty.gitconfig'
+            Write-Exact $globalConfig ''
+            # Replace the PowerShell process environment before Git, installer or Python.
+            # Native children, the client and the SDK child retain runner process tracking.
+            $clean = @{
+              SYSTEMROOT=$systemRoot; WINDIR=$systemRoot
+              SYSTEMDRIVE=[IO.Path]::GetPathRoot($systemRoot).TrimEnd('\')
+              COMSPEC=(Join-Path $systemRoot 'System32\cmd.exe')
+              PATH=((Split-Path -Parent $git) + ';' + (Join-Path $systemRoot 'System32') + ';' + $systemRoot)
+              PATHEXT='.COM;.EXE;.BAT;.CMD'; PROCESSOR_ARCHITECTURE='AMD64'
+              TEMP=$tempRoot; TMP=$tempRoot; USERPROFILE=$profileRoot; HOME=$profileRoot
+              APPDATA=$appData; LOCALAPPDATA=$localAppData
+              RUNNER_TRACKING_ID=$trackingId
+              GIT_CONFIG_NOSYSTEM='1'; GIT_CONFIG_GLOBAL=$globalConfig; GIT_TERMINAL_PROMPT='0'
+              PYTHONDONTWRITEBYTECODE='1'
+            }
+            foreach ($key in @([Environment]::GetEnvironmentVariables('Process').Keys)) {
+              [Environment]::SetEnvironmentVariable([string]$key, $null, 'Process')
+            }
+            foreach ($entry in $clean.GetEnumerator()) {
+              [Environment]::SetEnvironmentVariable($entry.Key, [string]$entry.Value, 'Process')
+            }
+            $records = ConvertFrom-Json @'
+          [
+          {"url":"https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl","sha":"f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0","name":"annotated-types","file":"annotated_types-0.8.0-py3-none-any.whl","version":"0.8.0"},
+          {"url":"https://files.pythonhosted.org/packages/12/b8/4bd346e22b28902df4d651910f5242c28d84e4a5c2435ca5c3f797ed7e2e/anyio-4.15.1-py3-none-any.whl","sha":"6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101","name":"anyio","file":"anyio-4.15.1-py3-none-any.whl","version":"4.15.1"},
+          {"url":"https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl","sha":"c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309","name":"attrs","file":"attrs-26.1.0-py3-none-any.whl","version":"26.1.0"},
+          {"url":"https://files.pythonhosted.org/packages/c4/51/29046e48f693c54e5b7412216d447a1d8362c9653148d98c02cdf65fa733/certifi-2026.10.19-py3-none-any.whl","sha":"42d35340cc5b9ba78e818ddbff0c5b1c2b779de448a340fd1b989f5fa8670e1b","name":"certifi","file":"certifi-2026.10.19-py3-none-any.whl","version":"2026.10.19"},
+          {"url":"https://files.pythonhosted.org/packages/e0/31/5158704cc474ab65c1647932e88be78dc0873f47130e253be38bcaf13d01/cffi-2.1.1-cp315-cp315-win_amd64.whl","sha":"e6e8cff14d6fb0be70a09c0bdc58096f501952d04624ebf867e0e56da2df8960","name":"cffi","file":"cffi-2.1.1-cp315-cp315-win_amd64.whl","version":"2.1.1"},
+          {"url":"https://files.pythonhosted.org/packages/98/e8/55d5fd3935b4bce6da4fe0df61898e8c82653e317e677bd58aceb9c60f13/charset_normalizer-3.5.2-cp315-cp315-win_amd64.whl","sha":"89b53f3cda69831909888e0494f4fa0bcd3537e3e138dabeb620bd6ad946bae8","name":"charset-normalizer","file":"charset_normalizer-3.5.2-cp315-cp315-win_amd64.whl","version":"3.5.2"},
+          {"url":"https://files.pythonhosted.org/packages/58/50/6c0d534c5f134586a8e1ba4e330569e32f057e33372ae556463212fb4cd3/click-8.5.0-py3-none-any.whl","sha":"255bc9599cf7748b4b1a446ccc735421bd08a2ae529a8b88597d3de5664ee360","name":"click","file":"click-8.5.0-py3-none-any.whl","version":"8.5.0"},
+          {"url":"https://files.pythonhosted.org/packages/9a/4f/adfc442765721292fff86d314ce385d3249d22db42295c0dd057727b60f3/cryptography-50.0.2-cp311-abi3-win_amd64.whl","sha":"7afa5a6602a9f29af1f3a2965f831bae7c9d5d597b7cbb716d41ab3b7d89879c","name":"cryptography","file":"cryptography-50.0.2-cp311-abi3-win_amd64.whl","version":"50.0.2"},
+          {"url":"https://files.pythonhosted.org/packages/a0/61/5c78b91c3143ed5c14207f463aecfc8f9dbb5092fb2869baf37c273b2705/gitdb-4.0.12-py3-none-any.whl","sha":"67073e15955400952c6565cc3e707c554a4eea2e428946f7a4c162fab9bd9bcf","name":"gitdb","file":"gitdb-4.0.12-py3-none-any.whl","version":"4.0.12"},
+          {"url":"https://files.pythonhosted.org/packages/6b/50/2a923c4dc02522ff9567f07c67ed1deca6d5fa9474f4708168b8088dfa37/gitpython-3.2.1-py3-none-any.whl","sha":"d66b0832aa8755c1a84892937282df0befb16c97e5a64aeebd68be9c5e323f53","name":"GitPython","file":"gitpython-3.2.1-py3-none-any.whl","version":"3.2.1"},
+          {"url":"https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl","sha":"63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86","name":"h11","file":"h11-0.16.0-py3-none-any.whl","version":"0.16.0"},
+          {"url":"https://files.pythonhosted.org/packages/af/c2/ce417c397afa5181f0e3c6ff01a4d01639414e1adef08730d97571297151/httpcore2-2.16.0-py3-none-any.whl","sha":"5c4358319f2602d984ad93182c9fee5160f22e9da7babdda870a5e7c4e2dc34f","name":"httpcore2","file":"httpcore2-2.16.0-py3-none-any.whl","version":"2.16.0"},
+          {"url":"https://files.pythonhosted.org/packages/7b/3d/2e4bc4fd1ef9770871669adb348d612a6e4786b303a23f9935b81c48dd60/httpx2-2.16.0-py3-none-any.whl","sha":"fd2c5d7909e8d86fe92d53020c310ca0e4e431b838c207c5754b9bbf0308d49a","name":"httpx2","file":"httpx2-2.16.0-py3-none-any.whl","version":"2.16.0"},
+          {"url":"https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl","sha":"ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c","name":"idna","file":"idna-3.20-py3-none-any.whl","version":"3.20"},
+          {"url":"https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl","sha":"85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67","name":"Jinja2","file":"jinja2-3.1.6-py3-none-any.whl","version":"3.1.6"},
+          {"url":"https://files.pythonhosted.org/packages/69/90/f63fb5873511e014207a475e2bb4e8b2e570d655b00ac19a9a0ca0a385ee/jsonschema-4.26.0-py3-none-any.whl","sha":"d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce","name":"jsonschema","file":"jsonschema-4.26.0-py3-none-any.whl","version":"4.26.0"},
+          {"url":"https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl","sha":"98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe","name":"jsonschema-specifications","file":"jsonschema_specifications-2025.9.1-py3-none-any.whl","version":"2025.9.1"},
+          {"url":"https://files.pythonhosted.org/packages/5b/ec/6000fd82e8791e58fcd0456ec20f098957e2b03d5ed02eb73241a577c0ba/markupsafe-3.0.4-cp315-cp315-win_amd64.whl","sha":"d882a373d8093c2941e01291b7ced96e9cbe4781da9a7751ca7e6c70385e5214","name":"MarkupSafe","file":"markupsafe-3.0.4-cp315-cp315-win_amd64.whl","version":"3.0.4"},
+          {"url":"https://files.pythonhosted.org/packages/20/d7/4a2878f128df729db3ca04e71bfce26405cc2e0c9ebe19c592feeb4c61b9/mcp-2.3.0-py3-none-any.whl","sha":"dd0c44c089d16453e8ae31a3877a0054d7a2314caaa81f5e0541b9b1734b2377","name":"mcp","file":"mcp-2.3.0-py3-none-any.whl","version":"2.3.0"},
+          {"url":"https://files.pythonhosted.org/packages/ce/48/32583066b155bb5d4507e7887dc88ee23118cc4de8e2a12870c49719e2a8/mcp_types-2.3.0-py3-none-any.whl","sha":"968efdbdaedfab06adae40d378a34395f1090c5921d4be3c9cde283aaf76d91d","name":"mcp-types","file":"mcp_types-2.3.0-py3-none-any.whl","version":"2.3.0"},
+          {"url":"https://files.pythonhosted.org/packages/1e/41/f7dcf80b81ee8e71c1a2b59f14208bc723edbd89ed027a73b175abf6348e/opentelemetry_api-1.45.1-py3-none-any.whl","sha":"b31553efa588ae44bc306f863c785c5333a9ecc091248c6ee68b4b6c87fdedfb","name":"opentelemetry-api","file":"opentelemetry_api-1.45.1-py3-none-any.whl","version":"1.45.1"},
+          {"url":"https://files.pythonhosted.org/packages/90/11/0e6f11117525ff0eec40ebac3d313376f102df93ca44ad9e893ee85e4f89/pycparser-3.11-py3-none-any.whl","sha":"51d5a8ba2be0bbe440b99d2112604c95bbbc3c2748a64260186c541e1729cd80","name":"pycparser","file":"pycparser-3.11-py3-none-any.whl","version":"3.11"},
+          {"url":"https://files.pythonhosted.org/packages/35/ea/a56b9fe5066f3537b7882f77e9c5dfb26d8c2eefdaed9b5fc73d57b4dc22/pydantic-2.14.1-py3-none-any.whl","sha":"9195d967ec791692a04438115466764fb8b9a27b31f14a760437694f40d6b454","name":"pydantic","file":"pydantic-2.14.1-py3-none-any.whl","version":"2.14.1"},
+          {"url":"https://files.pythonhosted.org/packages/53/f4/b987bf8c51e5b19a95fa66d1ee596074141e085d9c2ddf97920803c7029b/pydantic_settings-2.16.0-py3-none-any.whl","sha":"7e73acf7f61936a15e5a3b6eedaea29f133357faf7272f2607ba479b049dd7f2","name":"pydantic-settings","file":"pydantic_settings-2.16.0-py3-none-any.whl","version":"2.16.0"},
+          {"url":"https://files.pythonhosted.org/packages/5f/98/f9bd7e1f9b6709f155acb9ef826d9c3884fe925f811fd8e55b9b52280bad/pydantic_core-2.50.1-cp315-cp315-win_amd64.whl","sha":"983a662de2571cb2502fc8ff47b6770b03d025d2eb314c92f77b3f07c74720ed","name":"pydantic_core","file":"pydantic_core-2.50.1-cp315-cp315-win_amd64.whl","version":"2.50.1"},
+          {"url":"https://files.pythonhosted.org/packages/91/71/f314841697a1d52af3e1ea7c5e1c3f09685b64ae4c58ff16b605a866255d/pygithub-2.10.0-py3-none-any.whl","sha":"192ada2a76e4afc7d6b37e500c9bfeba1731e6506697445a5ba1c4af8bf0b924","name":"PyGithub","file":"pygithub-2.10.0-py3-none-any.whl","version":"2.10.0"},
+      "run": |
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        if ($env:GITHUB_REF -cne 'refs/heads/feature/24-reg-01-native-runner-suitability') {
+          throw 'unexpected_probe_branch'
+        }
+        $root = Join-Path $env:RUNNER_TEMP ('pgmcp-transport-' + [Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $root | Out-Null
+        [IO.File]::AppendAllText($env:GITHUB_ENV,
+          'PGMCP_PROBE_TRANSPORT=' + $root + [Environment]::NewLine,
+          [Text.UTF8Encoding]::new($false))
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes($env:PGMCP_LITERAL_PART)
+        $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+        if ($bytes.Length -ne 11898 -or $actual -cne 'bf7ab11456ca2f9786a7d0345e63bf3a54057e2b0f344be4b06ae94f4593521d') {
+          throw 'literal_part_identity'
+        }
+        [IO.File]::WriteAllBytes((Join-Path $root 'part-01.txt'), $bytes)
+        Write-Output 'literal_part_01_verified=true'
+    - "name": "Write literal reviewed source part 02 as data"
+      "shell": "pwsh"
+      "env":
+        "PGMCP_LITERAL_PART": |
+          {"url":"https://files.pythonhosted.org/packages/50/ca/44de4e75f8aadc457f0634be3b542815078ded46dca30efb960edeecad6e/pyjwt-2.15.1-py3-none-any.whl","sha":"42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193","name":"PyJWT","file":"pyjwt-2.15.1-py3-none-any.whl","version":"2.15.1"},
+          {"url":"https://files.pythonhosted.org/packages/41/ad/334600e8cacc7d86587fe5f565480fde569dfb487389c8e1be56ac21d8ac/pynacl-1.6.2-cp38-abi3-win_amd64.whl","sha":"62985f233210dee6548c223301b6c25440852e13d59a8b81490203c3227c5ba0","name":"PyNaCl","file":"pynacl-1.6.2-cp38-abi3-win_amd64.whl","version":"1.6.2"},
+          {"url":"https://files.pythonhosted.org/packages/60/d1/38f3a3405989a89ac18390803e70c6ad7c7760da4f9b83cbeca0c44a0c72/python_dotenv-1.2.4-py3-none-any.whl","sha":"42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc","name":"python-dotenv","file":"python_dotenv-1.2.4-py3-none-any.whl","version":"1.2.4"},
+          {"url":"https://files.pythonhosted.org/packages/e1/04/e8135ebd1ad02c56ec633277529b2602ff99ff634be76cdba5744cf554fd/python_multipart-0.0.32-py3-none-any.whl","sha":"ff6d3f776f16878c894e52e107296ffc890e913c611b1a4ec6c44e2821fe2e23","name":"python-multipart","file":"python_multipart-0.0.32-py3-none-any.whl","version":"0.0.32"},
+          {"url":"https://files.pythonhosted.org/packages/0f/cd/7e1de64a4a6f69c04214169657ccab0d93a670ea50e35eb8f489d7378249/pywin32-312-cp315-cp315-win_amd64.whl","sha":"c2f03a0f73f804a13c2735b99392b0cd426bb4f2c4d0178e5ac966a0f21618d5","name":"pywin32","file":"pywin32-312-cp315-cp315-win_amd64.whl","version":"312"},
+          {"url":"https://files.pythonhosted.org/packages/2c/58/ca301544e1fa93ed4f80d724bf5b194f6e4b945841c5bfd555878eea9fcb/referencing-0.37.0-py3-none-any.whl","sha":"381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231","name":"referencing","file":"referencing-0.37.0-py3-none-any.whl","version":"0.37.0"},
+          {"url":"https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl","sha":"2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0","name":"requests","file":"requests-2.34.2-py3-none-any.whl","version":"2.34.2"},
+          {"url":"https://files.pythonhosted.org/packages/6d/a5/71b5cd00e0521e3b6b81828baea368c62b6b700ebdd9554cd7d41ddf12fa/rpds_py-2026.9.1-cp315-cp315-win_amd64.whl","sha":"75c38c50ab9aca840225d9a9a3810bf11d04bd5c1f186cabbb8aee56db3e9b15","name":"rpds-py","file":"rpds_py-2026.9.1-cp315-cp315-win_amd64.whl","version":"2026.9.1"},
+          {"url":"https://files.pythonhosted.org/packages/c1/d4/59e74daffcb57a07668852eeeb6035af9f32cbfd7a1d2511f17d2fe6a738/smmap-5.0.3-py3-none-any.whl","sha":"c106e05d5a61449cf6ba9a1e650227ecfb141590d2a98412103ff35d89fc7b2f","name":"smmap","file":"smmap-5.0.3-py3-none-any.whl","version":"5.0.3"},
+          {"url":"https://files.pythonhosted.org/packages/be/e4/cdda14023c316d71493bc54fdffc3dd006631b88866145c9d3cc33e0f1df/sse_starlette-3.5.0-py3-none-any.whl","sha":"3e6e1070df3f0f5d9cea81496de92dbb72f6721871d99748ece67441dd8b7997","name":"sse-starlette","file":"sse_starlette-3.5.0-py3-none-any.whl","version":"3.5.0"},
+          {"url":"https://files.pythonhosted.org/packages/f3/93/181df62699d9b5aca1d87e5cfda131dac87e3cdaebf668662f7206ca3470/starlette-1.9.0-py3-none-any.whl","sha":"fd3f159936e882d06c1108f84688f7cda2cf85fc6a592a50edbd175e882c2ddc","name":"starlette","file":"starlette-1.9.0-py3-none-any.whl","version":"1.9.0"},
+          {"url":"https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl","sha":"9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c","name":"truststore","file":"truststore-0.10.5-py3-none-any.whl","version":"0.10.5"},
+          {"url":"https://files.pythonhosted.org/packages/67/81/4add07e5172b7ac40d8ed5ff580409a7801a4fe26d529bdd915401dabfbe/typing_inspection-0.4.4-py3-none-any.whl","sha":"65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147","name":"typing-inspection","file":"typing_inspection-0.4.4-py3-none-any.whl","version":"0.4.4"},
+          {"url":"https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl","sha":"481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8","name":"typing_extensions","file":"typing_extensions-4.16.0-py3-none-any.whl","version":"4.16.0"},
+          {"url":"https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl","sha":"0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3","name":"urllib3","file":"urllib3-2.8.0-py3-none-any.whl","version":"2.8.0"},
+          {"url":"https://files.pythonhosted.org/packages/38/0c/b54a4fdd7f90a3af8b02ebc9ce6712c2c208b7926a2f7bad95c33ebbe943/uvicorn-0.54.0-py3-none-any.whl","sha":"505bdb0f318731d45f1f712071fc781a8981f6847a31c902c9f5e652d4f67faf","name":"uvicorn","file":"uvicorn-0.54.0-py3-none-any.whl","version":"0.54.0"},
+          {"url":"https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl","sha":"4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6","name":"colorama","file":"colorama-0.4.6-py2.py3-none-any.whl","version":"0.4.6"},
+          {"url":"https://files.pythonhosted.org/packages/f4/e1/128026e1b2836e9ad6b219207ba9edf1c5e0088a7869e23088aee7fbbe7a/coverage-7.16.2-cp315-cp315-win_amd64.whl","sha":"01c6908bc613b420c26c818fe948e1b97dfd041a53c98b01c63bd8321f5c9aae","name":"coverage","file":"coverage-7.16.2-cp315-cp315-win_amd64.whl","version":"7.16.2"},
+          {"url":"https://files.pythonhosted.org/packages/ab/84/02fc1827e8cdded4aa65baef11296a9bbe595c474f0d6d758af082d849fd/execnet-2.1.2-py3-none-any.whl","sha":"67fba928dd5a544b783f6056f449e5e3931a5c378b128bc18501f7ea79e296ec","name":"execnet","file":"execnet-2.1.2-py3-none-any.whl","version":"2.1.2"},
+          {"url":"https://files.pythonhosted.org/packages/56/43/4ca9e49d27a1fcf6bece6f6aec0ea46bb9112489b93d4b688fb415457bdb/iniconfig-2.3.1-py3-none-any.whl","sha":"9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7","name":"iniconfig","file":"iniconfig-2.3.1-py3-none-any.whl","version":"2.3.1"},
+          {"url":"https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl","sha":"d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c","name":"packaging","file":"packaging-26.3-py3-none-any.whl","version":"26.3"},
+          {"url":"https://files.pythonhosted.org/packages/40/9e/2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa/pluggy-1.7.0-py3-none-any.whl","sha":"7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec","name":"pluggy","file":"pluggy-1.7.0-py3-none-any.whl","version":"1.7.0"},
+          {"url":"https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl","sha":"2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9","name":"pygments","file":"pygments-2.21.0-py3-none-any.whl","version":"2.21.0"},
+          {"url":"https://files.pythonhosted.org/packages/24/25/1de2678b631f5a49215c6c96fff41ba892b0a34df68d6d80292b1b48aa7f/pytest-9.1.1-py3-none-any.whl","sha":"37a86b45efb9a47a61a36449063e8e18d0cab3161329fc099eb21783169c4f0c","name":"pytest","file":"pytest-9.1.1-py3-none-any.whl","version":"9.1.1"},
+          {"url":"https://files.pythonhosted.org/packages/03/e2/08a497ef684b88559c9cc5f4ad53a37e7b99e727094a86d6ea32536d5d3c/pytest_asyncio-1.4.0-py3-none-any.whl","sha":"933ca923a23075a87fb7070c0ec272a6848489824d887c85c812670932835aa1","name":"pytest-asyncio","file":"pytest_asyncio-1.4.0-py3-none-any.whl","version":"1.4.0"},
+          {"url":"https://files.pythonhosted.org/packages/9d/7a/d968e294073affff457b041c2be9868a40c1c71f4a35fcc1e45e5493067b/pytest_cov-7.1.0-py3-none-any.whl","sha":"a0461110b7865f9a271aa1b51e516c9a95de9d696734a2f71e3e78f46e1d4678","name":"pytest-cov","file":"pytest_cov-7.1.0-py3-none-any.whl","version":"7.1.0"},
+          {"url":"https://files.pythonhosted.org/packages/ca/31/d4e37e9e550c2b92a9cbc2e4d0b7420a27224968580b5a447f420847c975/pytest_xdist-3.8.0-py3-none-any.whl","sha":"202ca578cfeb7370784a8c33d6d05bc6e13b4f25b5053c30a152269fd10f0b88","name":"pytest-xdist","file":"pytest_xdist-3.8.0-py3-none-any.whl","version":"3.8.0"}
+          ]
+          '@
+            if ($records.Count -ne 53) { throw 'artifact_manifest_count' }
+            foreach ($r in $records) {
+              if ($r.file -cnotmatch '^[A-Za-z0-9_.-]+\.whl$') { throw 'artifact_filename' }
+              Fetch-Checked $r.url (Join-Path $wheelRoot $r.file) $r.sha
+            }
+            $build = @(
+              @{file='setuptools-84.2.1-py3-none-any.whl'; sha='ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2'; url='https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl'},
+              @{file='cython-3.3.2-cp315-cp315-win_amd64.whl'; sha='a15465611e6b5b12ae8822a45f53ecc7b0fe47b4e36d21be7d816079fdc7438b'; url='https://files.pythonhosted.org/packages/2c/ed/5f153df3d294d7a3bc02739a76557611cf9cd6ad6081c0b7e9eb8a5de815/cython-3.3.2-cp315-cp315-win_amd64.whl'},
+              @{file='wheel-0.48.0-py3-none-any.whl'; sha='3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab'; url='https://files.pythonhosted.org/packages/2e/29/69cfbb602cd91690c55d38ba9fe53e6a7e76a6fa647bf38f19c138d25449/wheel-0.48.0-py3-none-any.whl'}
+            )
+            foreach ($r in $build) { Fetch-Checked $r.url (Join-Path $wheelRoot $r.file) $r.sha }
+            $installer = Join-Path $taskRoot 'python-3.15.0-amd64.exe'
+            Fetch-Checked 'https://www.python.org/ftp/python/3.15.0/python-3.15.0-amd64.exe' $installer '67d9a63eb145a34aa939f02eadbf8c57f21fcdd6decb901ccac578d2d1f01d6f'
+            $pyRoot = Join-Path $taskRoot 'python'
+            $p = Start-Process -FilePath $installer -ArgumentList @('/quiet','InstallAllUsers=0',('TargetDir="' + $pyRoot + '"'),'Include_pip=1','PrependPath=0','Include_launcher=0','Include_test=0') -WindowStyle Hidden -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw 'python_installer_failed' }
+            $py = Join-Path $pyRoot 'python.exe'
+            $env:PATH = $pyRoot + ';' + $env:PATH
+            Native $py @('-I','-B','-c',"import sys,struct; assert sys.version_info[:3]==(3,15,0); assert struct.calcsize('P')==8")
+            $w = @((Join-Path $wheelRoot 'packaging-26.3-py3-none-any.whl')) +
+                 @($build | ForEach-Object { Join-Path $wheelRoot $_.file })
+            Native $py (@('-I','-B','-m','pip','--isolated','install','--no-index','--no-cache-dir','--no-deps') + $w)
+            $src = Join-Path $taskRoot 'pyyaml-6.0.3.tar.gz'
+            Fetch-Checked 'https://files.pythonhosted.org/packages/05/8e/961c0007c59b8dd7729d542c61a4d537767a59645b82a0b521206e1e25c2/pyyaml-6.0.3.tar.gz' $src 'd76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f'
+            $env:PYYAML_FORCE_LIBYAML = '0'
+            Native $py @('-I','-B','-m','pip','--isolated','wheel','--no-index','--no-cache-dir','--no-deps','--no-build-isolation','--wheel-dir',$buildRoot,$src)
+            Remove-Item Env:PYYAML_FORCE_LIBYAML
+            $yamlWheels = @(Get-ChildItem -LiteralPath $buildRoot -Filter 'pyyaml-6.0.3-*.whl' -File)
+            if ($yamlWheels.Count -ne 1) { throw 'pyyaml_wheel_count' }
+            Write-Output ('pyyaml_generated_sha256=' + (Get-FileHash -LiteralPath $yamlWheels[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant())
+            $pgmcpWheel = Join-Path $wheelRoot 'phase_gate_mcp-4.0.0-py3-none-any.whl'
+            Fetch-Checked 'https://github.com/MikeyVK/phase-gate-mcp/releases/download/v4.0.0/phase_gate_mcp-4.0.0-py3-none-any.whl' $pgmcpWheel 'dc9d86ce846fc507cf9bfe04ddbe9e75a101b3e6daa970941df7d0b0a16402b1'
+            $runtime = @($records | ForEach-Object { Join-Path $wheelRoot $_.file })
+            Native $py (@('-I','-B','-m','pip','--isolated','install','--no-index','--no-cache-dir','--no-deps') + $runtime + @($pgmcpWheel,$yamlWheels[0].FullName))
+            Native $py @('-I','-B','-m','pip','--isolated','check')
+            $manifest = Join-Path $taskRoot 'artifacts.json'
+            Write-Exact $manifest ($records | ConvertTo-Json -Depth 5)
+      "run": |
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        $root = [IO.Path]::GetFullPath($env:PGMCP_PROBE_TRANSPORT)
+        $parent = [IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd('\')
+        if ([IO.Path]::GetDirectoryName($root) -ne $parent -or
+            [IO.Path]::GetFileName($root) -cnotmatch '^pgmcp-transport-[0-9a-f]{32}$') {
+          throw 'transport_root_identity'
+        }
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes($env:PGMCP_LITERAL_PART)
+        $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+        if ($bytes.Length -ne 11948 -or $actual -cne 'fae07503ab23a86aa70a0ff5877ad981a20cbaf315bcbbcbb3510a8d6c0f7441') {
+          throw 'literal_part_identity'
+        }
+        [IO.File]::WriteAllBytes((Join-Path $root 'part-02.txt'), $bytes)
+        Write-Output 'literal_part_02_verified=true'
+    - "name": "Write literal reviewed source part 03 as data"
+      "shell": "pwsh"
+      "env":
+        "PGMCP_LITERAL_PART": |2
+            Native $py @('-I','-B','-c',"import json,sys,importlib.metadata as m; rows=json.load(open(sys.argv[1],encoding='utf-8')); assert len(rows)==53; assert all(m.version(r['name'])==r['version'] for r in rows); print('installed_lock_rows=53')",$manifest)
+            Native $py @('-I','-B','-c',"import yaml,importlib.metadata as m; assert not yaml.__with_libyaml__; assert m.version('phase-gate-mcp')=='4.0.0'; assert m.version('mcp')=='2.3.0'; assert m.version('pytest')=='9.1.1'")
+            $workspace = Join-Path $taskRoot 'workspace'
+            Native $git @('--version')
+            Native $git @('-c','credential.helper=','clone','--no-checkout','--no-recurse-submodules','https://github.com/MikeyVK/MyBrain.git',$workspace)
+            Native $git @('-C',$workspace,'-c','credential.helper=','checkout','--detach','6eeaff0ff3dd6602d060559a265e4b7cb627d71c')
+            $head = & $git -C $workspace rev-parse HEAD
+            if ($LASTEXITCODE -ne 0 -or $head -cne '6eeaff0ff3dd6602d060559a265e4b7cb627d71c') { throw 'git_revision' }
+            $gitRoot = & $git -C $workspace rev-parse --show-toplevel
+            if ($LASTEXITCODE -ne 0 -or [IO.Path]::GetFullPath($gitRoot) -ne [IO.Path]::GetFullPath($workspace)) { throw 'git_root' }
+            Set-Location -LiteralPath $workspace
+            $env:PGMCP_WORKSPACE_ROOT = $workspace
+            $env:PGMCP_SERVER_PROJECT_DIR = Join-Path $workspace '.pgmcp'
+            $env:PGMCP_RESPONSE_MODE = 'structured'
+            $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'
+            [Environment]::SetEnvironmentVariable('PYTEST_ADDOPTS', '', 'Process')
+            if (Test-Path -LiteralPath $env:PGMCP_SERVER_PROJECT_DIR) { throw 'server_root_already_present' }
+            Native $py @('-I','-B','-X','utf8','-m','mcp_server.cli','--init')
+            Write-Exact (Join-Path $workspace '.pgmcp\config\tests.yaml') @'
+          tests:
+            python_tests:
+              active: true
+              configuration_choice: configured_arguments
+              default_args: []
+          '@
+            $synthetic = Join-Path $workspace 'synthetic'
+            New-Item -ItemType Directory -Path $synthetic | Out-Null
+            Write-Exact (Join-Path $synthetic 'test_contract.py') @'
+          def test_pass():
+              assert 1 == 1
+
+          def test_fail():
+              assert 1 == 2
+
+          '@
+            Write-Exact (Join-Path $synthetic 'pytest.ini') @'
+          [pytest]
+
+          '@
+            $probe = Join-Path $taskRoot 'probe.py'
+            Write-Exact $probe @'
+          import ipaddress
+          import json
+          import socket
+          import sys
+          from pathlib import Path
+
+          mode = sys.argv[1]
+          routes = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+          baseline_file = Path(sys.argv[3])
+          if not isinstance(routes, list) or not routes:
+              raise SystemExit("ipv6_route_inventory_unconfirmed")
+          networks = [ipaddress.IPv6Network(item, strict=False) for item in routes]
+          v6 = ipaddress.IPv6Address("2606:4700:4700::1111")
+          has_v6_route = any(v6 in network for network in networks)
+          local = [ipaddress.IPv6Network(value) for value in
+                   ("::/128", "::1/128", "fe80::/10", "ff00::/8")]
+          only_local = all(any(network.subnet_of(prefix) for prefix in local)
+                           for network in networks)
+          if not has_v6_route and not only_local:
+              raise SystemExit("ipv6_applicability_ambiguous")
+          families = [(socket.AF_INET, "1.1.1.1")]
+          if has_v6_route:
+              families.append((socket.AF_INET6, str(v6)))
+          applicability = "tested" if has_v6_route else "not_applicable_no_nonlocal_route"
+          snapshot = {"families": [int(item[0]) for item in families],
+                      "ipv6": applicability, "ipv6_route_prefixes": sorted(set(routes))}
+          if mode == "blocked":
+              previous = json.loads(baseline_file.read_text(encoding="ascii"))
+              if previous != snapshot:
+                  raise SystemExit("ipv6_route_basis_changed")
+          elif mode != "reachable":
+              raise SystemExit("invalid_probe_mode")
+          print(json.dumps({"ipv6": applicability, "route_prefix_count": len(routes)}), flush=True)
+          for family, address in families:
+              reached = False
+              with socket.socket(family, socket.SOCK_STREAM) as stream:
+                  stream.settimeout(4)
+                  try:
+                      stream.connect((address, 443))
+                      reached = True
+                  except OSError:
+                      pass
+              print(json.dumps({"address": address, "port": 443, "reachable": reached}), flush=True)
+              if reached == (mode == "blocked"):
+                  raise SystemExit("network_probe_failed:" + address)
+          if mode == "reachable":
+              baseline_file.write_text(json.dumps(snapshot) + "\n", encoding="ascii")
+          '@
+            $client = Join-Path $taskRoot 'client.py'
+            Write-Exact $client @'
+          import asyncio
+          import json
+          import logging
+          import os
+          import re
+          import shutil
+          import sys
+          from datetime import timedelta
+          from pathlib import Path
+
+          import win32api
+          import win32con
+          import win32event
+          import win32process
+          from mcp import ClientSession, StdioServerParameters
+          from mcp.client.stdio import stdio_client
+          import mcp_server
+          from mcp_server.config.loader import ConfigLoader
+          from mcp_server.config.settings import Settings
+          from mcp_server.execution.catalog import AdapterCatalogLoader, FileAdapterPackageReader
+
+          ALLOWED = {
+              "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATH", "PATHEXT",
+              "PROCESSOR_ARCHITECTURE", "TEMP", "TMP", "USERPROFILE", "HOME",
+              "APPDATA", "LOCALAPPDATA", "RUNNER_TRACKING_ID", "GIT_CONFIG_NOSYSTEM",
+              "GIT_CONFIG_GLOBAL", "GIT_TERMINAL_PROMPT", "PYTHONDONTWRITEBYTECODE",
+              "PYTEST_DISABLE_PLUGIN_AUTOLOAD", "PYTEST_ADDOPTS",
+              "PGMCP_WORKSPACE_ROOT", "PGMCP_SERVER_PROJECT_DIR", "PGMCP_RESPONSE_MODE",
+          }
+          TARGET = "synthetic/test_contract.py"
+          FIXTURE = b"def test_pass():\n    assert 1 == 1\n\ndef test_fail():\n    assert 1 == 2\n"
+          ADAPTER = {
+              "adapter_id": "pytest", "version": "1.0.0",
+              "fingerprint": "VFP_j3fxMCi-t03a", "contract_version": 1,
+          }
+          warnings_seen = []
+          loggers = ("mcp.client.stdio", "mcp.os.win32.utilities")
+
+          def need(value, reason):
+              if not value:
+                  raise RuntimeError(reason)
+
+          def emit(label, value):
+              data = json.dumps({"kind": label, "value": value}, ensure_ascii=True)
+              need(len(data.encode("ascii")) <= 262144, "evidence_too_large")
+              print(data, flush=True)
+
+          class ObserveWarnings(logging.Handler):
+              def emit(self, record):
+                  if record.levelno >= logging.WARNING:
+                      warnings_seen.append({"logger": record.name, "level": record.levelname})
+                      # Deliberately retain warning identity without arbitrary exception text.
+
+          def unpack(response):
+              need(response.is_error is False, "mcp_error")
+              top = response.structured_content
+              need(isinstance(top, dict) and top.get("delivery_error") is None, "delivery_error")
+              data = top.get("data")
+              need(isinstance(data, dict) and data.get("delivery") == "inline", "delivery")
+              value = data.get("operation")
+              need(isinstance(value, dict), "operation")
+              return value
+
+          def validate_test(op, selection, status, exit_code, args):
+              need(op.get("error_code") is None
+                   and op.get("requested_scope") == "targets"
+                   and op.get("requested_targets") == [TARGET]
+                   and op.get("selected_tests") == ["python_tests"], "test_scope")
+              rows = op.get("results")
+              need(isinstance(rows, list) and len(rows) == 1, "test_rows")
+              row = rows[0]
+              need(row.get("test_id") == "python_tests" and row.get("status") == status
+                   and row.get("reason") is None and row.get("termination_problem") is None
+                   and row.get("effective_args") == args, "test_result")
+              need(row.get("adapter") == ADAPTER, "adapter_identity")
+              need(row.get("external_tools") == [{"tool_id": "pytest", "version": "9.1.1"}],
+                   "native_tool_identity")
+              capture = row.get("capture")
+              need(isinstance(capture, dict) and capture.get("exit_code") == exit_code,
+                   "adapter_exit")
+              for name in ("stdout", "stderr"):
+                  stream = capture.get(name)
+                  need(isinstance(stream, dict) and stream.get("truncated") is False,
+                       "truncated_capture")
+              evidence = row.get("evidence")
+              need(isinstance(evidence, dict) and evidence.get("format") == "text"
+                   and isinstance(evidence.get("data"), str), "native_evidence")
+              native = evidence["data"]
+              need("\ufffd" not in native and len(native.encode("utf-8")) <= 65536,
+                   "native_encoding_or_size")
+              nodes = re.findall(
+                  r"(?m)^(?:synthetic[\\/])?(test_contract\.py::test_[a-z]+)\s+(PASSED|FAILED)\b",
+                  native,
+              )
+              need(nodes == [("test_contract.py::" + selection, status.upper())],
+                   "selected_nodeset")
+              need(re.search(r"\bcollected 2 items / 1 deselected / 1 selected\b", native)
+                   is not None, "collection_counts")
+              need(re.search(r"(?m)^=+.*\b1 " + status
+                             + r"\b.*\b1 deselected\b.*=+\s*$", native) is not None,
+                   "native_summary")
+              need("(exit " + str(exit_code) + ")" in row.get("message", ""),
+                   "native_exit_message")
+              # Full operations, including native stdout/stderr and evidence, are emitted
+              # before validation. Exactly two executions cover the full two-node fixture.
+              return nodes[0][0]
+
+          async def main():
+              report = Path(sys.argv[1])
+              root = Path(os.environ["PGMCP_WORKSPACE_ROOT"]).resolve(strict=True)
+              handle = None
+              normal_close = False
+              pid_exit = False
+              tests_complete = False
+              failure = None
+              selected = []
+              observer = ObserveWarnings(level=logging.WARNING)
+              for name in loggers:
+                  logging.getLogger(name).setLevel(logging.WARNING)
+                  logging.getLogger(name).addHandler(observer)
+              try:
+                  need({k.upper() for k in os.environ} <= ALLOWED, "environment_names")
+                  need(bool(os.environ.get("RUNNER_TRACKING_ID")), "runner_tracking_id")
+                  need(os.environ.get("PYTEST_DISABLE_PLUGIN_AUTOLOAD") == "1"
+                       and os.environ.get("PYTEST_ADDOPTS", "") == "", "pytest_environment")
+                  need(Path.cwd().resolve() == root, "cwd")
+                  need((root / TARGET).read_bytes() == FIXTURE, "fixture_bytes")
+                  need((root / "synthetic/pytest.ini").read_bytes() == b"[pytest]\n", "ini_bytes")
+                  settings = Settings.from_env().server
+                  need(Path(settings.workspace_root).resolve() == root
+                       and settings.resolved_server_root.resolve() == root / ".pgmcp"
+                       and settings.resolved_config_root.resolve() == root / ".pgmcp/config"
+                       and settings.resolved_template_root.resolve() == root / ".pgmcp/template_suite"
+                       and settings.response_mode == "structured", "resolved_settings")
+                  need(not (root / ".pgmcp/state.json").exists(), "unexpected_issue_state")
+                  blocked = Path(sys.argv[2]).resolve(strict=True)
+                  need(Path(sys.executable).resolve(strict=True) == blocked,
+                       "client_blocked_executable")
+                  need(Path(os.environ["PATH"].split(os.pathsep)[0]).resolve(strict=True)
+                       == blocked.parent, "controlled_python_path_first")
+                  found = shutil.which("python")
+                  need(found is not None and Path(found).resolve(strict=True) == blocked,
+                       "which_python_identity")
+                  package = Path(mcp_server.__file__).resolve().parent
+                  config = ConfigLoader(settings.resolved_config_root)
+                  manifest = config.load_adapter_manifest(
+                      package / "bundled_adapters/pytest/manifest.yaml")
+                  need(manifest.roles.test is not None
+                       and manifest.roles.test.entrypoint.executable == "python",
+                       "pytest_manifest_executable")
+                  # This is the existing PGMCP bootstrap catalog and its same resolver;
+                  # it reads the unchanged pinned package/configuration, launching nothing.
+                  catalog = AdapterCatalogLoader(
+                      package / "bundled_adapters", root / ".pgmcp/workspace_adapters",
+                      config.load_adapter_trust(), read_manifest=config.load_adapter_manifest,
+                      files=FileAdapterPackageReader(),
+                      resolve_program=lambda name: (
+                          Path(value).resolve() if (value := shutil.which(name)) else None),
+                      windows=True,
+                  ).load()
+                  binding = catalog.get_test("pytest", "tests")
+                  identity = {
+                      "adapter_id": binding.identity.adapter_id,
+                      "version": binding.identity.version,
+                      "fingerprint": binding.identity.fingerprint,
+                      "contract_version": binding.contract_version,
+                  }
+      "run": |
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        $root = [IO.Path]::GetFullPath($env:PGMCP_PROBE_TRANSPORT)
+        $parent = [IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd('\')
+        if ([IO.Path]::GetDirectoryName($root) -ne $parent -or
+            [IO.Path]::GetFileName($root) -cnotmatch '^pgmcp-transport-[0-9a-f]{32}$') {
+          throw 'transport_root_identity'
+        }
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes($env:PGMCP_LITERAL_PART)
+        $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+        if ($bytes.Length -ne 11961 -or $actual -cne 'f225fd541b4247c830f7081582e4429b6a733f68e0cbdff7b0d182ad62d0e2ff') {
+          throw 'literal_part_identity'
+        }
+        [IO.File]::WriteAllBytes((Join-Path $root 'part-03.txt'), $bytes)
+        Write-Output 'literal_part_03_verified=true'
+    - "name": "Write literal reviewed source part 04 as data"
+      "shell": "pwsh"
+      "env":
+        "PGMCP_LITERAL_PART": |2
+                  need(identity == ADAPTER and binding.launch.executable == blocked,
+                       "adapter_blocked_executable")
+                  need(binding.launch.args == (str(package / "bundled_adapters/pytest/test.py"),),
+                       "pytest_adapter_entrypoint")
+                  emit("adapter_executable_identity", {
+                      "manifest_executable": "python", "which_python": found,
+                      "catalog_executable": str(binding.launch.executable),
+                      "blocked_executable": str(blocked), "adapter": identity,
+                      "capability": binding.capability_id, "argv": list(binding.launch.args),
+                  })
+                  child_env = dict(os.environ)
+                  child_env["PYTEST_ADDOPTS"] = ""
+                  need(child_env["RUNNER_TRACKING_ID"] == os.environ["RUNNER_TRACKING_ID"]
+                       and child_env["PATH"] == os.environ["PATH"], "child_environment_identity")
+                  parameters = StdioServerParameters(
+                      command=sys.executable,
+                      args=["-I", "-B", "-X", "utf8", "-m", "mcp_server"],
+                      env=child_env, cwd=str(root),
+                  )
+                  async with asyncio.timeout(150):
+                      async with stdio_client(parameters) as (read, write):
+                          async with ClientSession(
+                              read, write, read_timeout_seconds=timedelta(seconds=45)
+                          ) as session:
+                              await session.initialize()
+                              tools = {item.name for item in (await session.list_tools()).tools}
+                              need({"health_check", "get_work_context", "run_tests"} <= tools,
+                                   "missing_tools")
+                              health = unpack(await session.call_tool("health_check", {}))
+                              emit("health", health)
+                              need(health.get("status") == "healthy"
+                                   and health.get("version") == "4.0.0"
+                                   and type(health.get("pid")) is int
+                                   and health["pid"] > 0
+                                   and health["pid"] != os.getpid(), "health_identity")
+                              handle = win32api.OpenProcess(
+                                  win32con.SYNCHRONIZE | win32con.PROCESS_QUERY_INFORMATION | win32con.PROCESS_VM_READ,
+                                  False, health["pid"],
+                              )
+                              need(bool(handle), "health_pid_handle")
+                              image = win32process.GetModuleFileNameEx(handle, 0)
+                              need(Path(image).resolve() == Path(sys.executable).resolve(),
+                                   "health_pid_image")
+                              need(win32event.WaitForSingleObject(handle, 0) == win32event.WAIT_TIMEOUT,
+                                   "health_pid_not_live")
+                              emit("health_pid_identified", {"pid": health["pid"], "image": image})
+                              context = unpack(await session.call_tool("get_work_context", {}))
+                              emit("context", context)
+                              need(context.get("success") is True
+                                   and context.get("current_branch") == "HEAD"
+                                   and context.get("workflow_state_status") == "missing"
+                                   and context.get("issue_number") is None, "work_context")
+                              for selection, status, code in (
+                                  ("test_pass", "passed", 0), ("test_fail", "failed", 1)
+                              ):
+                                  args = ["-v", "--color=no", "--noconftest",
+                                          "-c", "synthetic/pytest.ini", "--rootdir", "synthetic",
+                                          "-p", "no:cacheprovider", "-k", selection]
+                                  operation = unpack(await session.call_tool("run_tests", {
+                                      "scope": "targets", "targets": [TARGET],
+                                      "tests": ["python_tests"],
+                                      "args": {"python_tests": args}, "timeout_seconds": 30,
+                                  }))
+                                  emit("native_" + selection, operation)
+                                  selected.append(validate_test(operation, selection, status, code, args))
+                              need(selected == ["test_contract.py::test_pass",
+                                                "test_contract.py::test_fail"], "complete_nodeset")
+                              need(not (root / ".pgmcp/state.json").exists(), "created_issue_state")
+                              tests_complete = True
+                      normal_close = True
+              except BaseException as error:
+                  failure = type(error).__name__
+                  # Only our fixed RuntimeError labels are printed; no host diagnostics.
+                  emit("client_failure", {"type": failure,
+                       "reason": str(error) if type(error) is RuntimeError else "operation_failed"})
+              finally:
+                  if handle is not None:
+                      try:
+                          pid_exit = win32event.WaitForSingleObject(handle, 10000) == win32event.WAIT_OBJECT_0
+                      except Exception:
+                          pid_exit = False
+                      finally:
+                          win32api.CloseHandle(handle)
+                  confirmed = normal_close and pid_exit and not warnings_seen
+                  result = {
+                      "schema": 1, "tests_complete": tests_complete,
+                      "normal_sdk_close": normal_close, "health_pid_exit": pid_exit,
+                      "sdk_warnings": warnings_seen, "shutdown_confirmed": confirmed,
+                      "all_descendants_confirmed": False, "outer_boundary": "runner_job_and_disposable_vm",
+                      "passed": tests_complete and confirmed and failure is None,
+                  }
+                  report.write_text(json.dumps(result, ensure_ascii=True) + "\n", encoding="ascii")
+                  emit("completion", result)
+              return 0 if result["passed"] else 1
+
+          if __name__ == "__main__":
+              raise SystemExit(asyncio.run(main()))
+          '@
+            # IPv4 must be reachable. IPv6 is tested if the active table routes its
+            # fixed endpoint; only a complete table with exclusively local prefixes
+            # permits N/A. A socket failure alone never establishes route absence.
+            $routesFile = Join-Path $taskRoot 'ipv6-routes.json'
+            $baselineFile = Join-Path $taskRoot 'socket-baseline.json'
+            $routes = @(Get-NetRoute -AddressFamily IPv6 -PolicyStore ActiveStore |
+              Select-Object -ExpandProperty DestinationPrefix)
+            Write-Exact $routesFile (ConvertTo-Json -InputObject $routes)
+            Native $py @('-I','-B','-X','utf8',$probe,'reachable',$routesFile,$baselineFile)
+            $executables = @([IO.Path]::GetFullPath($py))
+            foreach ($exe in $executables) {
+              if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'firewall_program' }
+              $name = 'pgmcp-native-' + $taskId + '-' + $ownedRules.Count
+              $ownedRules.Add($name)
+              New-NetFirewallRule -Name $name -DisplayName $name -Direction Outbound -Action Block -Program $exe -Profile Any -Enabled True -PolicyStore PersistentStore | Out-Null
+              $rule = @(Get-NetFirewallRule -Name $name -PolicyStore ActiveStore -ErrorAction Stop)
+              $filter = @($rule | Get-NetFirewallApplicationFilter)
+              if ($rule.Count -ne 1 -or $rule[0].Action -ne 'Block' -or
+                  $rule[0].Direction -ne 'Outbound' -or $rule[0].Enabled -ne 'True' -or
+                  $filter.Count -ne 1 -or $filter[0].Program -ne $exe) {
+                throw 'firewall_rule_not_effective'
+              }
+            }
+            $routes = @(Get-NetRoute -AddressFamily IPv6 -PolicyStore ActiveStore |
+              Select-Object -ExpandProperty DestinationPrefix)
+            Write-Exact $routesFile (ConvertTo-Json -InputObject $routes)
+            Native $py @('-I','-B','-X','utf8',$probe,'blocked',$routesFile,$baselineFile)
+            # The only Python executable used by client, server, adapters and native pytest
+            # is the exact blocked program. This is a limited socket test, not a sandbox.
+            $sdkMayHaveStarted = $true
+            Native $py @('-I','-B','-X','utf8',$client,$report,$py)
+            $completion = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+            if ($completion.schema -ne 1 -or $completion.shutdown_confirmed -ne $true -or
+                $completion.passed -ne $true -or $completion.tests_complete -ne $true) {
+              throw 'native_probe_not_confirmed'
+            }
+            $shutdownConfirmed = $true
+            $testsPassed = $true
+          } catch {
+            $failures.Add('runner_step_failed')
+            Write-Output 'runner_step_failed; inspect preceding synthetic native output'
+          } finally {
+            # Read a shutdown report even when the client exited nonzero.
+            if ($sdkMayHaveStarted -and (Test-Path -LiteralPath $report)) {
+              try {
+                $completion = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json -AsHashtable
+                if ($completion['schema'] -eq 1 -and
+                    $completion['shutdown_confirmed'] -eq $true) { $shutdownConfirmed = $true }
+              } catch { $failures.Add('shutdown_report_unreadable') }
+            }
+            # Descendants are not independently confirmed dead. Retain all own block
+            # rules, including after a failed/partial probe, until the disposable VM ends.
+            # Never open a gap between SDK close and runner job/VM disposal.
+            if ($ownedRules.Count -gt 0) {
+              try {
+                foreach ($storeName in @('PersistentStore','ActiveStore')) {
+                  foreach ($name in $ownedRules) {
+                    $retained = @(Get-NetFirewallRule -Name $name -PolicyStore $storeName)
+                    $filter = @($retained | Get-NetFirewallApplicationFilter)
+                    if ($retained.Count -ne 1 -or $retained[0].Action -ne 'Block' -or
+                        $retained[0].Direction -ne 'Outbound' -or $retained[0].Enabled -ne 'True' -or
+                        $filter.Count -ne 1 -or $filter[0].Program -ne $py) {
+                      throw 'firewall_retention_not_confirmed'
+                    }
+                  }
+                }
+                Write-Output 'firewall_rules_retained=true; in_job_firewall_cleanup=false; descendants_unconfirmed'
+              } catch { $failures.Add('firewall_retention_unconfirmed') }
+            } else {
+              Write-Output 'no_owned_firewall_rules_recorded=true'
+            }
+            # Keep the executable paths and temporary root while any own rule is
+            # recorded or the SDK may have started. Health-PID exit is not tree death.
+            if ($created -and $ownedRules.Count -eq 0 -and -not $sdkMayHaveStarted) {
+              Set-Location -LiteralPath $runnerTemp
+              $resolved = [IO.Path]::GetFullPath($taskRoot)
+              $expectedParent = [IO.Path]::GetFullPath($runnerTemp).TrimEnd('\')
+              if ([IO.Path]::GetDirectoryName($resolved) -ne $expectedParent -or
+                  [IO.Path]::GetFileName($resolved) -cne ('pgmcp-native-' + $taskId)) {
+                $failures.Add('cleanup_path_mismatch')
+              } else {
+                try {
+                  Remove-Item -LiteralPath $resolved -Recurse -Force
+                  if (Test-Path -LiteralPath $resolved) { throw 'temporary_root_remains' }
+                  Write-Output 'temporary_root_absent=true'
+                } catch { $failures.Add('root_cleanup_failed') }
+              }
+            } elseif ($created) {
+              Write-Output 'temporary_root_retained=true; in_job_root_cleanup=false; descendants_unconfirmed'
+            }
+            Write-Output ('health_pid_sdk_shutdown_confirmed=' + $shutdownConfirmed)
+            Write-Output 'outer_boundary=GitHub_runner_job_cleanup_and_disposable_VM; in_job_descendant_cleanup_unconfirmed; VM_disposal_not_observed'
+          }
+          if (-not $testsPassed -or $failures.Count -ne 0) {
+            throw ('first_suitability_not_confirmed:' + ($failures -join ','))
+          }
+          Write-Output 'first_suitability_confirmed; full_D2_not_evaluated'
+      "run": |
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        $root = [IO.Path]::GetFullPath($env:PGMCP_PROBE_TRANSPORT)
+        $parent = [IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd('\')
+        if ([IO.Path]::GetDirectoryName($root) -ne $parent -or
+            [IO.Path]::GetFileName($root) -cnotmatch '^pgmcp-transport-[0-9a-f]{32}$') {
+          throw 'transport_root_identity'
+        }
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes($env:PGMCP_LITERAL_PART)
+        $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+        if ($bytes.Length -ne 10938 -or $actual -cne '2b1b9be7b608193b4b0885d097944e9f7dd200eb4ad3c5aff7b00bbb332c86ff') {
+          throw 'literal_part_identity'
+        }
+        [IO.File]::WriteAllBytes((Join-Path $root 'part-04.txt'), $bytes)
+        Write-Output 'literal_part_04_verified=true'
+    - "name": "Verify complete reviewed body and execute exactly one probe"
+      "shell": "pwsh"
+      "run": |
+        $ErrorActionPreference = 'Stop'
+        $PSNativeCommandUseErrorActionPreference = $true
+        Set-StrictMode -Version Latest
+        $root = [IO.Path]::GetFullPath($env:PGMCP_PROBE_TRANSPORT)
+        $parent = [IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd('\')
+        if ([IO.Path]::GetDirectoryName($root) -ne $parent -or
+            [IO.Path]::GetFileName($root) -cnotmatch '^pgmcp-transport-[0-9a-f]{32}$') {
+          throw 'transport_root_identity'
+        }
+        $names = @('part-01.txt','part-02.txt','part-03.txt','part-04.txt')
+        $joined = [Collections.Generic.List[byte]]::new()
+        foreach ($name in $names) {
+          $joined.AddRange([IO.File]::ReadAllBytes((Join-Path $root $name)))
+        }
+        $bytes = $joined.ToArray()
+        $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+        if ($bytes.Length -ne 46745 -or $actual -cne '02bc9c6434ca9579b27b62eb208aa9eb62b3ee4dcb99ca38d5908b62de1d27ff') {
+          throw 'complete_reviewed_body_identity'
+        }
+        $scriptPath = Join-Path $root 'pgmcp-native-suitability.ps1'
+        [IO.File]::WriteAllBytes($scriptPath, $bytes)
+        if ((Get-FileHash -LiteralPath $scriptPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne '02bc9c6434ca9579b27b62eb208aa9eb62b3ee4dcb99ca38d5908b62de1d27ff') {
+          throw 'reviewed_body_readback_identity'
+        }
+        Write-Output ('complete_reviewed_body_sha256=' + $actual)
+        # Only now execute the exact R2 PowerShell body. Its reviewed finally retains
+        # the Python firewall rule/root until VM disposal. Leave transport to that VM.
+        & $scriptPath
