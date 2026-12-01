@@ -38,6 +38,7 @@
           $sdkMayHaveStarted = $false
           $shutdownConfirmed = $false
           $testsPassed = $false
+          $runnerStep = 'prepare_runner'
           $report = Join-Path $taskRoot 'completion.json'
           $utf8 = [Text.UTF8Encoding]::new($false)
 
@@ -71,7 +72,10 @@
           }
 
           try {
+            $runnerStep = 'load_network_modules'
             Import-Module NetSecurity -ErrorAction Stop
+            Import-Module NetTCPIP -ErrorAction Stop
+            $runnerStep = 'prepare_temporary_workspace'
             if (-not $trackingId -or -not (Test-Path -LiteralPath $git -PathType Leaf)) {
               throw 'runner_prerequisite'
             }
@@ -89,6 +93,7 @@
             }
             $globalConfig = Join-Path $taskRoot 'empty.gitconfig'
             Write-Exact $globalConfig ''
+            $runnerStep = 'sanitize_environment'
             # Replace the PowerShell process environment before Git, installer or Python.
             # Native children, the client and the SDK child retain runner process tracking.
             $clean = @{
@@ -109,6 +114,7 @@
             foreach ($entry in $clean.GetEnumerator()) {
               [Environment]::SetEnvironmentVariable($entry.Key, [string]$entry.Value, 'Process')
             }
+            $runnerStep = 'download_pinned_dependencies'
             $records = ConvertFrom-Json @'
           [
           {"url":"https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl","sha":"f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0","name":"annotated-types","file":"annotated_types-0.8.0-py3-none-any.whl","version":"0.8.0"},
@@ -150,7 +156,7 @@
           [Text.UTF8Encoding]::new($false))
         $bytes = [Text.UTF8Encoding]::new($false).GetBytes($env:PGMCP_LITERAL_PART)
         $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
-        if ($bytes.Length -ne 11898 -or $actual -cne 'bf7ab11456ca2f9786a7d0345e63bf3a54057e2b0f344be4b06ae94f4593521d') {
+        if ($bytes.Length -ne 12143 -or $actual -cne '041787f3b071d737a137de2a9411a6fe4660592f1ef95e0da475a0e0f3e0f466') {
           throw 'literal_part_identity'
         }
         [IO.File]::WriteAllBytes((Join-Path $root 'part-01.txt'), $bytes)
@@ -199,6 +205,7 @@
               @{file='wheel-0.48.0-py3-none-any.whl'; sha='3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab'; url='https://files.pythonhosted.org/packages/2e/29/69cfbb602cd91690c55d38ba9fe53e6a7e76a6fa647bf38f19c138d25449/wheel-0.48.0-py3-none-any.whl'}
             )
             foreach ($r in $build) { Fetch-Checked $r.url (Join-Path $wheelRoot $r.file) $r.sha }
+            $runnerStep = 'install_python'
             $installer = Join-Path $taskRoot 'python-3.15.0-amd64.exe'
             Fetch-Checked 'https://www.python.org/ftp/python/3.15.0/python-3.15.0-amd64.exe' $installer '67d9a63eb145a34aa939f02eadbf8c57f21fcdd6decb901ccac578d2d1f01d6f'
             $pyRoot = Join-Path $taskRoot 'python'
@@ -207,6 +214,7 @@
             $py = Join-Path $pyRoot 'python.exe'
             $env:PATH = $pyRoot + ';' + $env:PATH
             Native $py @('-I','-B','-c',"import sys,struct; assert sys.version_info[:3]==(3,15,0); assert struct.calcsize('P')==8")
+            $runnerStep = 'build_pyyaml'
             $w = @((Join-Path $wheelRoot 'packaging-26.3-py3-none-any.whl')) +
                  @($build | ForEach-Object { Join-Path $wheelRoot $_.file })
             Native $py (@('-I','-B','-m','pip','--isolated','install','--no-index','--no-cache-dir','--no-deps') + $w)
@@ -218,10 +226,12 @@
             $yamlWheels = @(Get-ChildItem -LiteralPath $buildRoot -Filter 'pyyaml-6.0.3-*.whl' -File)
             if ($yamlWheels.Count -ne 1) { throw 'pyyaml_wheel_count' }
             Write-Output ('pyyaml_generated_sha256=' + (Get-FileHash -LiteralPath $yamlWheels[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant())
+            $runnerStep = 'install_runtime_dependencies'
             $pgmcpWheel = Join-Path $wheelRoot 'phase_gate_mcp-4.0.0-py3-none-any.whl'
             Fetch-Checked 'https://github.com/MikeyVK/phase-gate-mcp/releases/download/v4.0.0/phase_gate_mcp-4.0.0-py3-none-any.whl' $pgmcpWheel 'dc9d86ce846fc507cf9bfe04ddbe9e75a101b3e6daa970941df7d0b0a16402b1'
             $runtime = @($records | ForEach-Object { Join-Path $wheelRoot $_.file })
             Native $py (@('-I','-B','-m','pip','--isolated','install','--no-index','--no-cache-dir','--no-deps') + $runtime + @($pgmcpWheel,$yamlWheels[0].FullName))
+            $runnerStep = 'verify_dependency_lock'
             Native $py @('-I','-B','-m','pip','--isolated','check')
             $manifest = Join-Path $taskRoot 'artifacts.json'
             Write-Exact $manifest ($records | ConvertTo-Json -Depth 5)
@@ -236,7 +246,7 @@
         }
         $bytes = [Text.UTF8Encoding]::new($false).GetBytes($env:PGMCP_LITERAL_PART)
         $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
-        if ($bytes.Length -ne 11948 -or $actual -cne 'fae07503ab23a86aa70a0ff5877ad981a20cbaf315bcbbcbb3510a8d6c0f7441') {
+        if ($bytes.Length -ne 12100 -or $actual -cne 'b63b4e9621b41e611294756deb8604ca3bc20e071e7347d9fbcd075e8ff92665') {
           throw 'literal_part_identity'
         }
         [IO.File]::WriteAllBytes((Join-Path $root 'part-02.txt'), $bytes)
@@ -247,6 +257,7 @@
         "PGMCP_LITERAL_PART": |2
             Native $py @('-I','-B','-c',"import json,sys,importlib.metadata as m; rows=json.load(open(sys.argv[1],encoding='utf-8')); assert len(rows)==53; assert all(m.version(r['name'])==r['version'] for r in rows); print('installed_lock_rows=53')",$manifest)
             Native $py @('-I','-B','-c',"import yaml,importlib.metadata as m; assert not yaml.__with_libyaml__; assert m.version('phase-gate-mcp')=='4.0.0'; assert m.version('mcp')=='2.3.0'; assert m.version('pytest')=='9.1.1'")
+            $runnerStep = 'prepare_public_workspace'
             $workspace = Join-Path $taskRoot 'workspace'
             Native $git @('--version')
             Native $git @('-c','credential.helper=','clone','--no-checkout','--no-recurse-submodules','https://github.com/MikeyVK/MyBrain.git',$workspace)
@@ -262,7 +273,9 @@
             $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'
             [Environment]::SetEnvironmentVariable('PYTEST_ADDOPTS', '', 'Process')
             if (Test-Path -LiteralPath $env:PGMCP_SERVER_PROJECT_DIR) { throw 'server_root_already_present' }
+            $runnerStep = 'initialize_pgmcp'
             Native $py @('-I','-B','-X','utf8','-m','mcp_server.cli','--init')
+            $runnerStep = 'prepare_synthetic_fixtures'
             Write-Exact (Join-Path $workspace '.pgmcp\config\tests.yaml') @'
           tests:
             python_tests:
@@ -514,7 +527,7 @@
         }
         $bytes = [Text.UTF8Encoding]::new($false).GetBytes($env:PGMCP_LITERAL_PART)
         $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
-        if ($bytes.Length -ne 11961 -or $actual -cne 'f225fd541b4247c830f7081582e4429b6a733f68e0cbdff7b0d182ad62d0e2ff') {
+        if ($bytes.Length -ne 12084 -or $actual -cne '2cad36b63dbe6c8f6da76461cd6b3726225d62944957eed6891f3b87a1d9ad8f') {
           throw 'literal_part_identity'
         }
         [IO.File]::WriteAllBytes((Join-Path $root 'part-03.txt'), $bytes)
@@ -624,12 +637,15 @@
             # IPv4 must be reachable. IPv6 is tested if the active table routes its
             # fixed endpoint; only a complete table with exclusively local prefixes
             # permits N/A. A socket failure alone never establishes route absence.
+            $runnerStep = 'read_baseline_ipv6_routes'
             $routesFile = Join-Path $taskRoot 'ipv6-routes.json'
             $baselineFile = Join-Path $taskRoot 'socket-baseline.json'
             $routes = @(Get-NetRoute -AddressFamily IPv6 -PolicyStore ActiveStore |
               Select-Object -ExpandProperty DestinationPrefix)
             Write-Exact $routesFile (ConvertTo-Json -InputObject $routes)
+            $runnerStep = 'probe_network_reachable'
             Native $py @('-I','-B','-X','utf8',$probe,'reachable',$routesFile,$baselineFile)
+            $runnerStep = 'establish_firewall_boundary'
             $executables = @([IO.Path]::GetFullPath($py))
             foreach ($exe in $executables) {
               if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'firewall_program' }
@@ -644,14 +660,18 @@
                 throw 'firewall_rule_not_effective'
               }
             }
+            $runnerStep = 'read_blocked_ipv6_routes'
             $routes = @(Get-NetRoute -AddressFamily IPv6 -PolicyStore ActiveStore |
               Select-Object -ExpandProperty DestinationPrefix)
             Write-Exact $routesFile (ConvertTo-Json -InputObject $routes)
+            $runnerStep = 'probe_network_blocked'
             Native $py @('-I','-B','-X','utf8',$probe,'blocked',$routesFile,$baselineFile)
             # The only Python executable used by client, server, adapters and native pytest
             # is the exact blocked program. This is a limited socket test, not a sandbox.
+            $runnerStep = 'run_native_mcp_pytest_probe'
             $sdkMayHaveStarted = $true
             Native $py @('-I','-B','-X','utf8',$client,$report,$py)
+            $runnerStep = 'verify_native_completion'
             $completion = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
             if ($completion.schema -ne 1 -or $completion.shutdown_confirmed -ne $true -or
                 $completion.passed -ne $true -or $completion.tests_complete -ne $true) {
@@ -661,7 +681,17 @@
             $testsPassed = $true
           } catch {
             $failures.Add('runner_step_failed')
-            Write-Output 'runner_step_failed; inspect preceding synthetic native output'
+            # Emit only source-defined labels and a bounded ErrorCategory mapping.
+            $errorCategory = 'operation_failed'
+            switch ($_.CategoryInfo.Category) {
+              ([Management.Automation.ErrorCategory]::ObjectNotFound) { $errorCategory = 'object_not_found' }
+              ([Management.Automation.ErrorCategory]::PermissionDenied) { $errorCategory = 'permission_denied' }
+              ([Management.Automation.ErrorCategory]::InvalidArgument) { $errorCategory = 'invalid_argument' }
+              ([Management.Automation.ErrorCategory]::InvalidOperation) { $errorCategory = 'invalid_operation' }
+              ([Management.Automation.ErrorCategory]::OperationStopped) { $errorCategory = 'operation_stopped' }
+              ([Management.Automation.ErrorCategory]::ResourceUnavailable) { $errorCategory = 'resource_unavailable' }
+            }
+            Write-Output ('runner_step_failed; step=' + $runnerStep + '; category=' + $errorCategory)
           } finally {
             # Read a shutdown report even when the client exited nonzero.
             if ($sdkMayHaveStarted -and (Test-Path -LiteralPath $report)) {
@@ -729,7 +759,7 @@
         }
         $bytes = [Text.UTF8Encoding]::new($false).GetBytes($env:PGMCP_LITERAL_PART)
         $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
-        if ($bytes.Length -ne 10938 -or $actual -cne '2b1b9be7b608193b4b0885d097944e9f7dd200eb4ad3c5aff7b00bbb332c86ff') {
+        if ($bytes.Length -ne 12027 -or $actual -cne 'f0a0f46d4c9ea1b154b041ab464085250720dc6f527ba65f0b6b44d21e5a4ab0') {
           throw 'literal_part_identity'
         }
         [IO.File]::WriteAllBytes((Join-Path $root 'part-04.txt'), $bytes)
@@ -753,15 +783,15 @@
         }
         $bytes = $joined.ToArray()
         $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
-        if ($bytes.Length -ne 46745 -or $actual -cne '02bc9c6434ca9579b27b62eb208aa9eb62b3ee4dcb99ca38d5908b62de1d27ff') {
+        if ($bytes.Length -ne 48354 -or $actual -cne '7866b224d604b9eb84ec9c8c382aedf29b0cf6aec7455bc6b99a83e79ded3b51') {
           throw 'complete_reviewed_body_identity'
         }
         $scriptPath = Join-Path $root 'pgmcp-native-suitability.ps1'
         [IO.File]::WriteAllBytes($scriptPath, $bytes)
-        if ((Get-FileHash -LiteralPath $scriptPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne '02bc9c6434ca9579b27b62eb208aa9eb62b3ee4dcb99ca38d5908b62de1d27ff') {
+        if ((Get-FileHash -LiteralPath $scriptPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne '7866b224d604b9eb84ec9c8c382aedf29b0cf6aec7455bc6b99a83e79ded3b51') {
           throw 'reviewed_body_readback_identity'
         }
         Write-Output ('complete_reviewed_body_sha256=' + $actual)
-        # Only now execute the exact R2 PowerShell body. Its reviewed finally retains
+        # Only now execute the exact reviewed PowerShell body. Its reviewed finally retains
         # the Python firewall rule/root until VM disposal. Leave transport to that VM.
         & $scriptPath
