@@ -2,8 +2,10 @@
 
 # POL-01 — scoped decisions and offline policy conflicts
 
-**Status:** Research findings for independent review  
-**Version:** 1.0  
+**Status:** Research findings for independent review
+
+**Version:** 1.0
+
 **Last Updated:** 2026-12-05
 
 ## Purpose
