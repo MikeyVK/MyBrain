@@ -20,14 +20,15 @@ type EvidenceSource interface {
 }
 
 type PreviewInput struct {
-	Actor         Actor
-	Revision      string
-	Epoch         int64
-	Seal, Effects string
-	RoundChoice   string
-	Rule          preview.Rule
-	ProposedRule  preview.Rule
-	Offering      preview.Offering
+	Actor          Actor
+	Revision       string
+	Epoch          int64
+	Seal, Effects  string
+	RoundChoice    string
+	TargetEndpoint string
+	Rule           preview.Rule
+	ProposedRule   preview.Rule
+	Offering       preview.Offering
 }
 type PreviewResult struct {
 	Decision, Origin string
@@ -94,7 +95,7 @@ func NewPreviewVerifier(source EvidenceSource) PreviewVerifier {
 		if err != nil {
 			return ErrReevaluate
 		}
-		result, err := EvaluatePreview(PreviewInput{Actor: req.Actor, Revision: req.ExpectedRevision, Epoch: req.ExpectedEpoch, Seal: req.OfferingSeal, Effects: req.Effects, RoundChoice: req.RoundChoice, Rule: rule, ProposedRule: req.NewRule, Offering: offer})
+		result, err := EvaluatePreview(PreviewInput{Actor: req.Actor, Revision: req.ExpectedRevision, Epoch: req.ExpectedEpoch, Seal: req.OfferingSeal, Effects: req.Effects, RoundChoice: req.RoundChoice, TargetEndpoint: req.TargetEndpoint, Rule: rule, ProposedRule: req.NewRule, Offering: offer})
 		if err != nil || (result.Decision != "permit" && result.Decision != "require-owner") || result.Fingerprint != req.PreviewFingerprint {
 			return ErrReevaluate
 		}

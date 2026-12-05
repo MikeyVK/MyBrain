@@ -73,6 +73,10 @@ func TestPublicPreviewProvidesConfirmBasis(t *testing.T) {
 		}
 		return result
 	}
+	var operationsBefore int
+	if err = db.QueryRowContext(ctx, `SELECT count(*) FROM pol_authority_operations`).Scan(&operationsBefore); err != nil {
+		t.Fatal(err)
+	}
 	before, err := service.Snapshot(authenticated, actor)
 	if err != nil {
 		t.Fatal(err)
@@ -82,10 +86,14 @@ func TestPublicPreviewProvidesConfirmBasis(t *testing.T) {
 	if err != nil || before != after {
 		t.Fatal("preview mutated authority")
 	}
+	var operationsAfter int
+	if err = db.QueryRowContext(ctx, `SELECT count(*) FROM pol_authority_operations`).Scan(&operationsAfter); err != nil || operationsAfter != operationsBefore {
+		t.Fatal("preview wrote an operation")
+	}
 	if p.BaseRevision != "R1" || p.AdminEpoch != 1 || p.Fingerprint == "" || p.Decision != "permit" {
 		t.Fatal("preview omitted current basis")
 	}
-	req := authority.ConfirmRequest{Actor: actor, OperationID: "public-preview", ExpectedRevision: p.BaseRevision, NewRevision: "R2", ExpectedEpoch: p.AdminEpoch, OfferingSeal: seal, PreviewFingerprint: p.Fingerprint, Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "pause", NewRule: next}
+	req := authority.ConfirmRequest{Actor: actor, OperationID: "public-preview", ExpectedRevision: p.BaseRevision, NewRevision: "R2", ExpectedEpoch: p.AdminEpoch, OfferingSeal: seal, PreviewFingerprint: p.Fingerprint, Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "pause", TargetEndpoint: "B", NewRule: next}
 	decision, err := service.Confirm(authenticated, req)
 	if err != nil || decision.BasisRevision != "R1" {
 		t.Fatal("public preview could not confirm")

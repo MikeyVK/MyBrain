@@ -24,12 +24,12 @@ var (
 // Actor is the owner and endpoint identity authenticated by the application boundary.
 type Actor struct{ Owner, Endpoint string }
 type ConfirmRequest struct {
-	Actor                                                                                 Actor
-	OperationID, ExpectedRevision, NewRevision, OfferingSeal, PreviewFingerprint, Effects string
-	ExpectedEpoch                                                                         int64
-	OwnerConfirmed                                                                        bool
-	NewRule                                                                               preview.Rule
-	RoundChoice                                                                           string
+	Actor                                                                                                 Actor
+	OperationID, ExpectedRevision, NewRevision, OfferingSeal, PreviewFingerprint, Effects, TargetEndpoint string
+	ExpectedEpoch                                                                                         int64
+	OwnerConfirmed                                                                                        bool
+	NewRule                                                                                               preview.Rule
+	RoundChoice                                                                                           string
 }
 type TakeoverRequest struct {
 	Actor                       Actor
@@ -37,7 +37,7 @@ type TakeoverRequest struct {
 	ExpectedEpoch               int64
 	OwnerConfirmed              bool
 }
-type Decision struct{ OperationID, BasisRevision, Revision, OfferingSeal, PreviewFingerprint, Effects, Status, RoundChoice string }
+type Decision struct{ OperationID, BasisRevision, Revision, OfferingSeal, PreviewFingerprint, Effects, Status, RoundChoice, TargetEndpoint string }
 type Snapshot struct {
 	Owner, ActiveEndpoint, Revision string
 	Epoch                           int64
@@ -84,11 +84,14 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ini
 		`CREATE TABLE IF NOT EXISTS pol_authority_operations (operation_id TEXT PRIMARY KEY, kind TEXT NOT NULL, intent TEXT NOT NULL, outcome TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_preview_rules (revision TEXT PRIMARY KEY, schema_version TEXT NOT NULL, rule_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_preview_offerings (seal TEXT PRIMARY KEY, schema_version TEXT NOT NULL, offering_json TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS pol_authority_decisions (operation_id TEXT PRIMARY KEY, basis_revision TEXT NOT NULL, revision TEXT NOT NULL, offering_seal TEXT NOT NULL, preview_fingerprint TEXT NOT NULL, effects TEXT NOT NULL, status TEXT NOT NULL, round_choice TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS pol_authority_decisions (operation_id TEXT PRIMARY KEY, basis_revision TEXT NOT NULL, revision TEXT NOT NULL, offering_seal TEXT NOT NULL, preview_fingerprint TEXT NOT NULL, effects TEXT NOT NULL, status TEXT NOT NULL, round_choice TEXT NOT NULL, target_endpoint TEXT NOT NULL DEFAULT '')`,
 	} {
 		if _, err = tx.ExecContext(ctx, query); err != nil {
 			return nil, err
 		}
+	}
+	if _, err = tx.ExecContext(ctx, `ALTER TABLE pol_authority_decisions ADD COLUMN IF NOT EXISTS target_endpoint TEXT NOT NULL DEFAULT ''`); err != nil {
+		return nil, err
 	}
 	if !stateExists {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_schema(singleton,version) VALUES(1,1)`); err != nil {
@@ -308,8 +311,8 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (_ Decision
 	if insertedCount != 1 {
 		return Decision{}, ErrStale
 	}
-	d := Decision{OperationID: req.OperationID, BasisRevision: state.Revision, Revision: req.NewRevision, OfferingSeal: req.OfferingSeal, PreviewFingerprint: req.PreviewFingerprint, Effects: req.Effects, Status: "confirmed-pending", RoundChoice: req.RoundChoice}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_decisions(operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status,round_choice) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, d.OperationID, d.BasisRevision, d.Revision, d.OfferingSeal, d.PreviewFingerprint, d.Effects, d.Status, d.RoundChoice); err != nil {
+	d := Decision{OperationID: req.OperationID, BasisRevision: state.Revision, Revision: req.NewRevision, OfferingSeal: req.OfferingSeal, PreviewFingerprint: req.PreviewFingerprint, Effects: req.Effects, Status: "confirmed-pending", RoundChoice: req.RoundChoice, TargetEndpoint: req.TargetEndpoint}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_decisions(operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status,round_choice,target_endpoint) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, d.OperationID, d.BasisRevision, d.Revision, d.OfferingSeal, d.PreviewFingerprint, d.Effects, d.Status, d.RoundChoice, d.TargetEndpoint); err != nil {
 		return Decision{}, err
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE pol_authority_state SET revision=$1 WHERE singleton=1 AND revision=$2 AND epoch=$3 AND active_endpoint=$4`, req.NewRevision, req.ExpectedRevision, req.ExpectedEpoch, req.Actor.Endpoint)
@@ -410,7 +413,7 @@ func (a *Authority) Decision(ctx context.Context, actor Actor, id string) (Decis
 		return Decision{}, err
 	}
 	var d Decision
-	err := a.db.QueryRowContext(ctx, `SELECT operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status,round_choice FROM pol_authority_decisions WHERE operation_id=$1`, id).Scan(&d.OperationID, &d.BasisRevision, &d.Revision, &d.OfferingSeal, &d.PreviewFingerprint, &d.Effects, &d.Status, &d.RoundChoice)
+	err := a.db.QueryRowContext(ctx, `SELECT operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status,round_choice,target_endpoint FROM pol_authority_decisions WHERE operation_id=$1`, id).Scan(&d.OperationID, &d.BasisRevision, &d.Revision, &d.OfferingSeal, &d.PreviewFingerprint, &d.Effects, &d.Status, &d.RoundChoice, &d.TargetEndpoint)
 	return d, err
 }
 

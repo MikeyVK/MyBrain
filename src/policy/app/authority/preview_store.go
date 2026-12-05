@@ -59,12 +59,23 @@ func (SQLPreviewSource) ReadPreviewInputs(ctx context.Context, tx *sql.Tx, revis
 	if err := tx.QueryRowContext(ctx, `SELECT schema_version,offering_json FROM pol_preview_offerings WHERE seal=$1`, seal).Scan(&offerVersion, &offerJSON); err != nil {
 		return preview.Rule{}, preview.Offering{}, err
 	}
-	if ruleVersion != "PolicyRule/1" || offerVersion != "Offering/1" {
+	if ruleVersion != "PolicyRule/1" || (offerVersion != "Offering/1" && offerVersion != "FrozenOffering/1") {
 		return preview.Rule{}, preview.Offering{}, ErrInvalid
 	}
 	rule, err := decodeCanonical[preview.Rule](ruleJSON)
 	if err != nil {
 		return preview.Rule{}, preview.Offering{}, err
+	}
+	if offerVersion == "FrozenOffering/1" {
+		frozen, err := decodeCanonical[FrozenOffering](offerJSON)
+		if err != nil {
+			return preview.Rule{}, preview.Offering{}, err
+		}
+		actual, err := FrozenSeal(frozen)
+		if err != nil || actual != seal {
+			return preview.Rule{}, preview.Offering{}, ErrInvalid
+		}
+		return rule, frozen.Offering, nil
 	}
 	offer, err := decodeCanonical[preview.Offering](offerJSON)
 	if err != nil {
