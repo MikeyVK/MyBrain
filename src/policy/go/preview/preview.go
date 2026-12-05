@@ -77,11 +77,87 @@ func Handler(rule Rule, offering Offering) http.Handler {
 			out.Bytes = &offering.Bytes
 			out.Complete = &offering.Complete
 		}
-		if rule.Allowed && rule.Root != "" && rule.Origin != "" && rule.Action == "metadata-index" && req.Action == rule.Action && req.Root == rule.Root && offering.Root == req.Root && offering.Sealed && offering.Complete && offering.Count > 0 && offering.Bytes >= 0 {
-			out.Decision = "permit"
-			out.Origin = rule.Origin
+		if rule.Root != "" && req.Root == rule.Root && offering.Root == req.Root && rule.Action == "metadata-index" && req.Action == rule.Action && offering.Sealed && offering.Complete && offering.Fresh && offering.Count > 0 && offering.Bytes >= 0 && validPages(offering) && withinBudget(rule.Budget, offering) && independent(rule.Pending) {
+			decision, origin := chooseRule(rule)
+			out.Decision = decision
+			out.Origin = origin
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(out)
 	})
+}
+
+func chooseRule(rule Rule) (string, string) {
+	if rule.Exception != nil {
+		if rule.Exception.Origin == "" || !rule.Exception.Allowed {
+			return "hold", ""
+		}
+		return "permit", rule.Exception.Origin
+	}
+	if len(rule.Groups) == 0 {
+		if !rule.Allowed || rule.Origin == "" {
+			return "hold", ""
+		}
+		return "permit", rule.Origin
+	}
+	selected := rule.Groups[0]
+	if selected.Origin == "" {
+		return "hold", ""
+	}
+	for _, group := range rule.Groups[1:] {
+		if group.Origin == "" {
+			return "hold", ""
+		}
+		if group.Allowed != selected.Allowed {
+			return "require-owner", ""
+		}
+		if group.Origin < selected.Origin {
+			selected.Origin = group.Origin
+		}
+	}
+	if !selected.Allowed {
+		return "hold", ""
+	}
+	return "permit", selected.Origin
+}
+
+func validPages(o Offering) bool {
+	if len(o.Pages) == 0 {
+		return true
+	}
+	max := int(^uint(0) >> 1)
+	var count, size int
+	for _, page := range o.Pages {
+		if page.Count < 0 || page.Bytes < 0 || count > max-page.Count || size > max-page.Bytes {
+			return false
+		}
+		count += page.Count
+		size += page.Bytes
+	}
+	return count == o.Count && size == o.Bytes
+}
+
+func withinBudget(b *Budget, o Offering) bool {
+	return b != nil && b.Known && b.MaxCount >= 0 && b.MaxBytes >= 0 && b.RemainingCount >= 0 && b.RemainingBytes >= 0 && o.Count <= b.MaxCount && o.Bytes <= b.MaxBytes && o.Count <= b.RemainingCount && o.Bytes <= b.RemainingBytes
+}
+
+func intersects(a, b []string) bool {
+	for _, left := range a {
+		for _, right := range b {
+			if left == "" || right == "" || left == right {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func independent(p *Footprints) bool {
+	if p == nil {
+		return true
+	}
+	if !p.Known {
+		return false
+	}
+	return !intersects(p.Effects, p.OtherEffects) && !intersects(p.Targets, p.OtherTargets) && !intersects(p.Writes, p.OtherWrites) && !intersects(p.Writes, p.OtherReads) && !intersects(p.Reads, p.OtherWrites)
 }
