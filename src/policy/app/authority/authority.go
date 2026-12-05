@@ -63,23 +63,24 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ini
 		return nil, err
 	}
 	defer tx.Rollback()
-	var stateExists, schemaExists, operationsExist, decisionsExist, rulesExist, offeringsExist bool
-	if err = tx.QueryRowContext(ctx, `SELECT to_regclass('pol_authority_state') IS NOT NULL, to_regclass('pol_authority_schema') IS NOT NULL, to_regclass('pol_authority_operations') IS NOT NULL, to_regclass('pol_authority_decisions') IS NOT NULL, to_regclass('pol_preview_rules') IS NOT NULL, to_regclass('pol_preview_offerings') IS NOT NULL`).Scan(&stateExists, &schemaExists, &operationsExist, &decisionsExist, &rulesExist, &offeringsExist); err != nil {
+	var stateExists, schemaExists, operationsExist, decisionsExist, rulesExist, offeringsExist, conflictsExist bool
+	if err = tx.QueryRowContext(ctx, `SELECT to_regclass('pol_authority_state') IS NOT NULL, to_regclass('pol_authority_schema') IS NOT NULL, to_regclass('pol_authority_operations') IS NOT NULL, to_regclass('pol_authority_decisions') IS NOT NULL, to_regclass('pol_preview_rules') IS NOT NULL, to_regclass('pol_preview_offerings') IS NOT NULL, to_regclass('pol_authority_conflicts') IS NOT NULL`).Scan(&stateExists, &schemaExists, &operationsExist, &decisionsExist, &rulesExist, &offeringsExist, &conflictsExist); err != nil {
 		return nil, err
 	}
 	if stateExists {
-		if !schemaExists || !operationsExist || !decisionsExist || !rulesExist || !offeringsExist {
+		if !schemaExists || !operationsExist || !decisionsExist || !rulesExist || !offeringsExist || !conflictsExist {
 			return nil, ErrSchemaVersion
 		}
 		if err = ensureSchema(ctx, tx); err != nil {
 			return nil, err
 		}
-	} else if schemaExists || operationsExist || decisionsExist || rulesExist || offeringsExist {
+	} else if schemaExists || operationsExist || decisionsExist || rulesExist || offeringsExist || conflictsExist {
 		return nil, ErrSchemaVersion
 	}
 	for _, query := range []string{
 		`CREATE TABLE IF NOT EXISTS pol_authority_schema (singleton INTEGER PRIMARY KEY CHECK (singleton=1), version INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_authority_state (singleton INTEGER PRIMARY KEY CHECK (singleton=1), owner_id TEXT NOT NULL, active_endpoint TEXT NOT NULL, revision TEXT NOT NULL, epoch BIGINT NOT NULL CHECK (epoch>0))`,
+		`CREATE TABLE IF NOT EXISTS pol_authority_conflicts (operation_id TEXT PRIMARY KEY, intent TEXT NOT NULL, current_revision TEXT NOT NULL, current_epoch BIGINT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_authority_operations (operation_id TEXT PRIMARY KEY, kind TEXT NOT NULL, intent TEXT NOT NULL, outcome TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_preview_rules (revision TEXT PRIMARY KEY, schema_version TEXT NOT NULL, rule_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_preview_offerings (seal TEXT PRIMARY KEY, schema_version TEXT NOT NULL, offering_json TEXT NOT NULL)`,
@@ -166,6 +167,21 @@ func lookup(ctx context.Context, tx *sql.Tx, id, kind, intent string) (string, b
 	}
 	return out, true, nil
 }
+func lookupConflict(ctx context.Context, tx *sql.Tx, id, intent string) (bool, error) {
+	var stored string
+	err := tx.QueryRowContext(ctx, `SELECT intent FROM pol_authority_conflicts WHERE operation_id=$1`, id).Scan(&stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if stored != intent {
+		return false, ErrOperationReused
+	}
+	return true, nil
+}
+
 func store(ctx context.Context, tx *sql.Tx, id, kind, intent string, out any) error {
 	value, err := encoded(out)
 	if err != nil {
@@ -223,6 +239,9 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (_ Decision
 	if err != nil {
 		return Decision{}, err
 	}
+	if len(intent) > 65536 {
+		return Decision{}, ErrInvalid
+	}
 	tx, err := begin(ctx, a.db)
 	if err != nil {
 		return Decision{}, err
@@ -238,6 +257,13 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (_ Decision
 	if req.Actor.Owner == "" || req.Actor.Owner != state.Owner {
 		return Decision{}, ErrUnauthorized
 	}
+	conflictFound, err := lookupConflict(ctx, tx, req.OperationID, intent)
+	if err != nil {
+		return Decision{}, err
+	}
+	if conflictFound {
+		return Decision{}, ErrStale
+	}
 	out, found, err := lookup(ctx, tx, req.OperationID, "confirm", intent)
 	if err != nil {
 		return Decision{}, err
@@ -249,11 +275,17 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (_ Decision
 		}
 		return d, nil
 	}
+	if req.ExpectedRevision != state.Revision || req.ExpectedEpoch != state.Epoch {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_conflicts(operation_id,intent,current_revision,current_epoch) VALUES($1,$2,$3,$4)`, req.OperationID, intent, state.Revision, state.Epoch); err != nil {
+			return Decision{}, err
+		}
+		if err = tx.Commit(); err != nil {
+			return Decision{}, err
+		}
+		return Decision{}, ErrStale
+	}
 	if req.Actor.Endpoint != state.ActiveEndpoint {
 		return Decision{}, ErrUnauthorized
-	}
-	if req.ExpectedRevision != state.Revision || req.ExpectedEpoch != state.Epoch {
-		return Decision{}, ErrStale
 	}
 	if err = a.verify(ctx, tx, req); err != nil {
 		return Decision{}, err
@@ -327,6 +359,13 @@ func (a *Authority) Takeover(ctx context.Context, req TakeoverRequest) (_ Snapsh
 	if req.Actor.Owner == "" || req.Actor.Owner != state.Owner {
 		return Snapshot{}, ErrUnauthorized
 	}
+	var conflictExists bool
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pol_authority_conflicts WHERE operation_id=$1)`, req.OperationID).Scan(&conflictExists); err != nil {
+		return Snapshot{}, err
+	}
+	if conflictExists {
+		return Snapshot{}, ErrOperationReused
+	}
 	out, found, err := lookup(ctx, tx, req.OperationID, "takeover", intent)
 	if err != nil {
 		return Snapshot{}, err
@@ -373,4 +412,48 @@ func (a *Authority) Decision(ctx context.Context, actor Actor, id string) (Decis
 	var d Decision
 	err := a.db.QueryRowContext(ctx, `SELECT operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status,round_choice FROM pol_authority_decisions WHERE operation_id=$1`, id).Scan(&d.OperationID, &d.BasisRevision, &d.Revision, &d.OfferingSeal, &d.PreviewFingerprint, &d.Effects, &d.Status, &d.RoundChoice)
 	return d, err
+}
+
+// Conflict preserves a stale proposal alongside the current accepted revision.
+type Conflict struct {
+	OperationID                                                   string
+	Actor                                                         Actor
+	BasisRevision, CurrentRevision, ProposedRevision, RoundChoice string
+	BasisEpoch, CurrentEpoch                                      int64
+	ProposedRule                                                  preview.Rule
+}
+
+func (a *Authority) Conflict(ctx context.Context, actor Actor, id string) (Conflict, error) {
+	if id == "" {
+		return Conflict{}, ErrInvalid
+	}
+	if _, err := a.Snapshot(ctx, actor); err != nil {
+		return Conflict{}, err
+	}
+	var intent, current string
+	var epoch int64
+	if err := a.db.QueryRowContext(ctx, `SELECT intent,current_revision,current_epoch FROM pol_authority_conflicts WHERE operation_id=$1`, id).Scan(&intent, &current, &epoch); err != nil {
+		return Conflict{}, err
+	}
+	var req ConfirmRequest
+	if err := json.Unmarshal([]byte(intent), &req); err != nil {
+		return Conflict{}, err
+	}
+	return Conflict{OperationID: req.OperationID, Actor: req.Actor, BasisRevision: req.ExpectedRevision, CurrentRevision: current, ProposedRevision: req.NewRevision, RoundChoice: req.RoundChoice, BasisEpoch: req.ExpectedEpoch, CurrentEpoch: epoch, ProposedRule: req.NewRule}, nil
+}
+func (a *Authority) Rule(ctx context.Context, actor Actor, revision string) (preview.Rule, error) {
+	if revision == "" {
+		return preview.Rule{}, ErrInvalid
+	}
+	if _, err := a.Snapshot(ctx, actor); err != nil {
+		return preview.Rule{}, err
+	}
+	var version, raw string
+	if err := a.db.QueryRowContext(ctx, `SELECT schema_version,rule_json FROM pol_preview_rules WHERE revision=$1`, revision).Scan(&version, &raw); err != nil {
+		return preview.Rule{}, err
+	}
+	if version != "PolicyRule/1" {
+		return preview.Rule{}, ErrSchemaVersion
+	}
+	return decodeCanonical[preview.Rule](raw)
 }
