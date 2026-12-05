@@ -295,7 +295,21 @@ func TestPublicPreviewHoldsIncompleteAndHidesForeignMetadata(t *testing.T) {
 	}
 	partial := offer
 	partial.Complete = false
-	partialRef := observation(partial)
+	legacyRef, err := authority.OfferingSeal(partial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyRaw, err := json.Marshal(partial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(ctx, `INSERT INTO pol_preview_offerings VALUES($1,'Offering/1',$2)`, legacyRef, string(legacyRaw)); err != nil {
+		t.Fatal(err)
+	}
+	partialRef, err := service.RecordObservation(authenticated, actor, partial)
+	if err != nil {
+		t.Fatalf("legacy observation reference collides: %v", err)
+	}
 	unsealed := offer
 	unsealed.Sealed = false
 	unsealedRef := observation(unsealed)
@@ -328,6 +342,7 @@ func TestPublicPreviewHoldsIncompleteAndHidesForeignMetadata(t *testing.T) {
 	}
 	check(call("root", complete), "permit", true)
 	check(call("root", partialRef), "hold", false)
+	check(call("root", legacyRef), "hold", false)
 	check(call("root", unsealedRef), "hold", true)
 	check(call("root", partialRef, "unavailable-grant"), "hold", false)
 	foreign := call("foreign", complete)
