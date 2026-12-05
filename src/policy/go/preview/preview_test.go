@@ -25,11 +25,20 @@ func TestPublicMetadataPreview(t *testing.T) {
             if err != nil { t.Fatal(err) }
             req := httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body))
             rec := httptest.NewRecorder()
-            preview.Handler(preview.Rule{Root:"root-a", Action:"metadata-index", Origin:"group-a"}, preview.Offering{Root:tc.root, Sealed:tc.sealed, Complete:tc.complete, Count:1, Bytes:12}).ServeHTTP(rec, req)
+            preview.Handler(preview.Rule{Root:"root-a", Action:"metadata-index", Origin:"group-a", Allowed:true}, preview.Offering{Root:tc.root, Sealed:tc.sealed, Complete:tc.complete, Count:1, Bytes:12}).ServeHTTP(rec, req)
             if rec.Code != http.StatusOK { t.Fatalf("status = %d", rec.Code) }
-            var got map[string]string
+            var got map[string]any
             if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil { t.Fatal(err) }
             if got["decision"] != tc.decision || got["origin"] != tc.origin { t.Fatalf("got decision=%q origin=%q, want %q %q", got["decision"], got["origin"], tc.decision, tc.origin) }
         })
     }
+}
+
+func TestPreviewRejectsCallerRule(t *testing.T) {
+    h := preview.Handler(preview.Rule{Root:"root-a", Action:"metadata-index", Origin:"group-a", Allowed:true}, preview.Offering{Root:"root-a", Sealed:true, Complete:true, Count:1, Bytes:12})
+    body, err := json.Marshal(map[string]any{"root":"root-a", "action":"metadata-index", "rule_root":"root-a"})
+    if err != nil { t.Fatal(err) }
+    rec := httptest.NewRecorder()
+    h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body)))
+    if rec.Code != http.StatusBadRequest { t.Fatalf("caller supplied rule: status = %d", rec.Code) }
 }
