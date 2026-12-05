@@ -42,3 +42,29 @@ func TestPreviewRejectsCallerRule(t *testing.T) {
     h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body)))
     if rec.Code != http.StatusBadRequest { t.Fatalf("caller supplied rule: status = %d", rec.Code) }
 }
+
+func TestPreviewDoesNotDiscloseForeignOffering(t *testing.T) {
+    rule := preview.Rule{Root:"root-a", Action:"metadata-index", Origin:"group-a", Allowed:true}
+    offer := preview.Offering{Root:"root-a", Sealed:true, Complete:true, Count:1, Bytes:12}
+    handler := preview.Handler(rule, offer)
+    request := func(h http.Handler, root string) map[string]any {
+        t.Helper()
+        body, err := json.Marshal(map[string]any{"root":root,"action":"metadata-index"})
+        if err != nil { t.Fatal(err) }
+        rec := httptest.NewRecorder()
+        h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body)))
+        if rec.Code != http.StatusOK { t.Fatalf("status=%d",rec.Code) }
+        var got map[string]any
+        if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil { t.Fatal(err) }
+        return got
+    }
+    within := request(handler,"root-a")
+    if within["decision"] != "permit" || within["count"] != float64(1) || within["bytes"] != float64(12) || within["complete"] != true { t.Fatalf("in scope: %v",within) }
+    foreign := request(handler,"root-b")
+    if foreign["decision"] != "hold" { t.Fatalf("foreign decision: %v",foreign) }
+    for _, key := range []string{"count","bytes","complete","origin"} { if _, ok := foreign[key]; ok { t.Errorf("foreign response disclosed %s: %v",key,foreign) } }
+    mismatch := request(preview.Handler(rule,preview.Offering{Root:"root-b", Sealed:true, Complete:true, Count:1, Bytes:12}),"root-a")
+    for _, key := range []string{"count","bytes","complete","origin"} { if _, ok := mismatch[key]; ok { t.Errorf("mismatched inventory disclosed %s: %v",key,mismatch) } }
+    incomplete := request(preview.Handler(rule,preview.Offering{Root:"root-a", Sealed:true, Complete:false, Count:1, Bytes:12}),"root-a")
+    if incomplete["decision"] != "hold" || incomplete["count"] != float64(1) || incomplete["bytes"] != float64(12) || incomplete["complete"] != false { t.Errorf("in-scope incomplete: %v",incomplete) }
+}
