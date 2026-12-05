@@ -215,10 +215,9 @@ func Applies(e Entry, device string) bool {
 	if !valid(e) || e.Kind != "local-confirmed" || device == "" {
 		return false
 	}
-	if e.Reach == "device-only" {
-		return e.OriginDevice == device
-	}
-	return e.Disclosure == "shared"
+	// A local confirmation is provisional regardless of its requested reach.
+	// Remote execution requires the separately confirmed and installed revision.
+	return e.OriginDevice == device
 }
 
 // Reconcile reports only a candidate independence; the composition must still
