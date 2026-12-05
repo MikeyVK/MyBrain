@@ -146,3 +146,69 @@ def test_exact_composition_module_content_and_scope():
     assert code == 3 and unavailable["decision"]["reason"] == "unsupported_input"
     invalid, code = a["check"]({"operation": "module"})
     assert code == 2 and invalid["reason"] == "invalid_request"
+
+
+def test_two_local_dependencies_and_overlap_refusal(tmp_path, monkeypatch):
+    import pytest
+    a = runpy.run_path(str(Path(__file__).with_name("adapter.py")), run_name="adapter_test")
+    monkeypatch.chdir(tmp_path)
+    go = tmp_path / "go.exe"; go.write_bytes(b"go")
+    app = tmp_path / "app"; app.mkdir(); (app / "authority").mkdir()
+    cache = tmp_path / "cache"; cache.mkdir()
+    kernel = tmp_path / "kernel"; kernel.mkdir(); (kernel / "go.mod").write_text("module example.invalid/kernel\n", encoding="utf-8")
+    contracts = tmp_path / "contracts"; contracts.mkdir(); (contracts / "go.mod").write_text("module example.invalid/contracts\n", encoding="utf-8")
+    inv = tmp_path / "cache.json"; inv.write_text("{}", encoding="utf-8")
+    kmanifest = tmp_path / "kernel.json"; kmanifest.write_text("{}", encoding="utf-8")
+    cmanifest = tmp_path / "contracts.json"; cmanifest.write_text("{}", encoding="utf-8")
+    lock = app / "go.sum"; lock.write_bytes(b"lock")
+    requires = {"github.com/jackc/pgx/v5":"v5.13.0", "modernc.org/sqlite":"v1.64.0", "example.invalid/kernel":"v0.0.0", "example.invalid/contracts":"v0.0.0"}
+    definition = "module example.invalid/app\n\ngo 1.27.4\n\nrequire (\n" + "".join("    " + key + " " + value + "\n" for key,value in requires.items()) + ")\nreplace example.invalid/kernel => ../kernel\nreplace example.invalid/contracts => ../contracts\n"
+    mod = app / "go.mod"; mod.write_text(definition,encoding="utf-8")
+    digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+    monkeypatch.setitem(a["deployment"].__globals__, "EXPECTED_SUM", digest(lock))
+    cfg = {"workspace":str(tmp_path),"module":str(app),"module_name":"example.invalid/app","go":str(go),"go_sha256":digest(go),"go_mod_sha256":digest(mod),"go_sum_sha256":digest(lock),"cache":str(cache),"cache_manifest":str(inv),"cache_manifest_sha256":digest(inv),"test_targets":{"authority":{"database":"sqlite"}},"requires":requires,"local_dependency":{"module_name":"example.invalid/kernel","directory":str(kernel),"manifest":str(kmanifest),"manifest_sha256":digest(kmanifest)},"additional_dependency":{"module_name":"example.invalid/contracts","directory":str(contracts),"manifest":str(cmanifest),"manifest_sha256":digest(cmanifest)}}
+    assert len(a["deployment"](cfg)[6]) == 2
+    duplicate = dict(cfg); duplicate["additional_dependency"] = dict(cfg["additional_dependency"], directory=str(kernel))
+    with pytest.raises(a["Refused"], match="overlapping_roots"):
+        a["deployment"](duplicate)
+    missing = dict(cfg); missing["additional_dependency"] = dict(cfg["additional_dependency"], manifest_sha256="0" * 64)
+    with pytest.raises(a["Refused"], match="digest_mismatch"):
+        a["deployment"](missing)
+    extra = dict(cfg, third_dependency={})
+    with pytest.raises(a["Refused"], match="invalid_deployment_config"):
+        a["deployment"](extra)
+
+
+def test_two_dependencies_are_rechecked_after_dispatch_error(tmp_path, monkeypatch):
+    a = runpy.run_path(str(Path(__file__).with_name("adapter.py")), run_name="adapter_test")
+    fn = a["run"]; scope = fn.__globals__
+    module = tmp_path / "module"; module.mkdir(); target = module / "authority"; target.mkdir()
+    cache = tmp_path / "cache"; cache.mkdir(); scratch = tmp_path / "scratch"; scratch.mkdir()
+    manifest = tmp_path / "cache.json"; manifest.touch()
+    first = tmp_path / "first"; first.mkdir(); fm = tmp_path / "first.json"; fm.touch()
+    second = tmp_path / "second"; second.mkdir(); sm = tmp_path / "second.json"; sm.touch()
+    local = [(first, fm, "a" * 64, "example.invalid/first"), (second, sm, "b" * 64, "example.invalid/second")]
+    seen = []
+    monkeypatch.setitem(scope, "deployment", lambda config: (tmp_path, module, cache, manifest, tmp_path / "go", {target: {"database": "sqlite"}}, local))
+    monkeypatch.setitem(scope, "verify_cache", lambda directory, inventory: seen.append((directory, inventory)))
+    monkeypatch.setitem(scope, "digest_file", lambda *args: None)
+    monkeypatch.setitem(scope, "module_inventory", lambda *args: {"file": "hash"})
+    def failure(*args): raise OSError("synthetic dispatch failure")
+    monkeypatch.setitem(scope, "capture", failure)
+    request = {"operation": "tests", "targets": [str(target)], "args": [], "execution_context": {"scratch_directory": str(scratch)}}
+    result, code = fn(request, {"go_mod_sha256":"0" * 64, "go_sum_sha256":"0" * 64, "cache_manifest_sha256":"0" * 64})
+    assert code == 3 and result["decision"]["reason"] == "execution_error"
+    assert seen.count((cache, manifest)) == 2 and seen.count((first, fm)) == 2 and seen.count((second, sm)) == 2
+
+
+def test_exact_two_dependency_module_check():
+    a = runpy.run_path(str(Path(__file__).with_name("module_check.py")), run_name="check_test")
+    text = Path(__file__).with_name("README.md").read_text(encoding="utf-8")
+    blocks = text.split("```go\n")
+    original = blocks[1].split("```",1)[0]; expanded = blocks[2].split("```",1)[0]
+    value = {"operation":"module_contracts", "target_path":str(Path.cwd() / "src/policy/app/go.mod"), "args":[], "content":expanded, "execution_context":{"scratch_directory":str(Path.cwd())}}
+    assert a["check"](value)[1] == 0
+    value["content"] = original
+    assert a["check"](value)[1] == 1
+    value["target_path"] = str(Path.cwd() / "src/policy/go/go.mod")
+    assert a["check"](value)[1] == 3

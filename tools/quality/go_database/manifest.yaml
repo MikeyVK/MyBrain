@@ -3,7 +3,7 @@
 # Proposed test adapter; independent review and explicit local admission required.
 
 "adapter_id": "mybrain_go_database_tests"
-"version": "1.0.0"
+"version": "1.1.0"
 "files":
 - "adapter.py"
 - "module_check.py"
@@ -17,6 +17,10 @@
       - "package_file": "module_check.py"
     "capabilities":
       "bootstrap":
+        "inputs":
+        - "content"
+        "requires_file": false
+      "module_contracts":
         "inputs":
         - "content"
         "requires_file": false

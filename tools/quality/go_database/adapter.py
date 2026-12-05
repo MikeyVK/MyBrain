@@ -119,7 +119,7 @@ def parse_module(definition, module_name, expected_requires, expected_replace):
 
 def deployment(config):
     keys = {"workspace", "module", "module_name", "go", "go_sha256", "go_mod_sha256", "go_sum_sha256", "cache", "cache_manifest", "cache_manifest_sha256", "test_targets", "requires", "local_dependency"}
-    if type(config) is not dict or config.keys() != keys:
+    if type(config) is not dict or config.keys() not in (keys, keys | {"additional_dependency"}):
         raise Refused("invalid_deployment_config")
     root = plain(config["workspace"])
     if root != Path.cwd().resolve():
@@ -162,19 +162,28 @@ def deployment(config):
     digest_file(go, config["go_sha256"])
     digest_file(module / "go.mod", config["go_mod_sha256"])
     digest_file(module / "go.sum", config["go_sum_sha256"])
-    replacement = config["local_dependency"]
-    local = None
+    replacements = [config["local_dependency"]] if config["local_dependency"] is not None else []
+    if "additional_dependency" in config:
+        if not replacements:
+            raise Refused("additional_dependency_requires_primary")
+        replacements.append(config["additional_dependency"])
+    local = []
     expected_replace = []
-    if replacement is not None:
+    for replacement in replacements:
         if type(replacement) is not dict or set(replacement) != {"module_name", "directory", "manifest", "manifest_sha256"}:
             raise Refused("invalid_local_dependency")
         dep_name = replacement["module_name"]
-        if not isinstance(dep_name, str) or not MODULE_NAME.fullmatch(dep_name):
+        if not isinstance(dep_name, str) or not MODULE_NAME.fullmatch(dep_name) or any(entry[3] == dep_name for entry in local):
             raise Refused("invalid_local_dependency")
+        if requires.get(dep_name) != "v0.0.0":
+            raise Refused("local_dependency_require_mismatch")
         dep_dir = within(plain(replacement["directory"]), root)
         dep_manifest = within(plain(replacement["manifest"]), root)
-        if not dep_dir.is_dir() or overlaps(dep_dir, module) or overlaps(dep_dir, cache) or dep_manifest.is_relative_to(dep_dir) or dep_manifest.is_relative_to(cache) or dep_manifest.is_relative_to(module) or manifest.is_relative_to(dep_dir):
+        if not dep_dir.is_dir() or overlaps(dep_dir, module) or overlaps(dep_dir, cache) or dep_manifest.is_relative_to(dep_dir) or dep_manifest.is_relative_to(cache) or dep_manifest.is_relative_to(module) or manifest.is_relative_to(dep_dir) or go.is_relative_to(dep_dir):
             raise Refused("overlapping_roots")
+        for other_dir, other_manifest, _, _ in local:
+            if overlaps(dep_dir, other_dir) or dep_manifest.is_relative_to(other_dir) or other_manifest.is_relative_to(dep_dir) or dep_manifest == other_manifest:
+                raise Refused("overlapping_roots")
         dep_definition = (dep_dir / "go.mod").read_text(encoding="utf-8")
         dep_lines = [line.split("//", 1)[0].strip() for line in dep_definition.splitlines()]
         if [line for line in dep_lines if line.startswith("module ")] != ["module " + dep_name]:
@@ -182,9 +191,9 @@ def deployment(config):
         relative = os.path.relpath(dep_dir, module).replace("\\", "/")
         if " " in relative:
             raise Refused("unapproved_local_replace")
-        expected_replace = ["replace " + dep_name + " => " + relative]
+        expected_replace.append("replace " + dep_name + " => " + relative)
         digest_file(dep_manifest, replacement["manifest_sha256"])
-        local = (dep_dir, dep_manifest, replacement["manifest_sha256"])
+        local.append((dep_dir, dep_manifest, replacement["manifest_sha256"], dep_name))
     parse_module((module / "go.mod").read_text(encoding="utf-8"), name, requires, expected_replace)
     digest_file(manifest, config["cache_manifest_sha256"])
     return root, module, cache, manifest, go, paths, local
@@ -232,8 +241,8 @@ def request(value, root, module, allowed, cache, manifest, local):
     if value["operation"] != "tests" or value["args"]:
         raise Refused("closed_request_no_native_arguments")
     scratch = within(plain(value["execution_context"]["scratch_directory"]), root)
-    roots = [module, cache] + ([local[0]] if local else [])
-    if not scratch.is_dir() or any(overlaps(scratch, item) for item in roots) or manifest.is_relative_to(scratch) or (local and local[1].is_relative_to(scratch)):
+    roots = [module, cache] + [entry[0] for entry in local or []]
+    if not scratch.is_dir() or any(overlaps(scratch, item) for item in roots) or manifest.is_relative_to(scratch) or any(entry[1].is_relative_to(scratch) for entry in local or []):
         raise Refused("separate_execution_scratch_required")
     raw = value["targets"]
     if len(raw) != 1:
@@ -347,8 +356,8 @@ def run(value, config):
         root, module, cache, manifest, go, allowed, local = deployment(config)
         scratch, target, service = request(value, root, module, allowed, cache, manifest, local)
         verify_cache(cache, manifest)
-        if local:
-            verify_cache(local[0], local[1])
+        for dep_dir, dep_manifest, _, _ in local or []:
+            verify_cache(dep_dir, dep_manifest)
         initial_module = module_inventory(module)
         dsn, password = credentials(service) if service["database"] == "postgres" else ("", "")
         env = {key: os.environ[key] for key in ("SystemRoot", "WINDIR", "SystemDrive") if key in os.environ}
@@ -386,9 +395,9 @@ def run(value, config):
             verify_cache(cache, manifest)
             if module_inventory(module) != initial_module:
                 raise Refused("module_changed_during_test")
-            if local:
-                digest_file(local[1], local[2])
-                verify_cache(local[0], local[1])
+            for dep_dir, dep_manifest, dep_hash, _ in local or []:
+                digest_file(dep_manifest, dep_hash)
+                verify_cache(dep_dir, dep_manifest)
         return response(outcome[0], outcome[1], outcome[2], outcome[3], outcome[4])
     except Refused as exc:
         return response("unavailable", str(exc), reason="unsupported_input")

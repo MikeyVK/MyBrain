@@ -12,6 +12,7 @@ from mcp_server.execution.protocol import ContentTextCheckWireRequest
 from pydantic import ValidationError
 
 EXPECTED_SHA256 = 'be86c854671d48d6d2a0f4cd4370f2469a5b416affecd152c3d48f484a7aea05'
+CONTRACTS_SHA256 = "c974d16de308feb575e6ef61d004bd91ba4790247f0a2c8c18b388884076e530"
 BOOTSTRAP_SHA256 = '687c00cce9c2333e0df4dcfdfbd68d2a13dc38c084a03a90f13b72f924997555'
 MAX_REQUEST = 128 * 1024
 
@@ -27,12 +28,12 @@ def check(value):
     except (ValidationError, TypeError, ValueError):
         return result({"reason": "invalid_request", "details": [{"location": [], "code": "invalid_value"}]}, 2)
     target = Path.cwd() / "src" / "policy" / "app" / "go.mod"
-    if request.operation not in {"bootstrap", "module"} or request.args or Path(request.target_path) != target:
+    if request.operation not in {"bootstrap", "module", "module_contracts"} or request.args or Path(request.target_path) != target:
         return result({"decision": {"status": "unavailable", "reason": "unsupported_input", "message": "only_the_exact_policy_composition_module_is_admitted"}, "external_tools": []}, 3)
     for item in (target.parent, *target.parent.parents):
         if item.exists() and (item.is_symlink() or getattr(item.lstat(), "st_file_attributes", 0) & 0x400):
             return result({"decision": {"status": "unavailable", "reason": "unsupported_input", "message": "linked_target_parent_refused"}, "external_tools": []}, 3)
-    if hashlib.sha256(request.content.encode("utf-8")).hexdigest() != (BOOTSTRAP_SHA256 if request.operation == "bootstrap" else EXPECTED_SHA256):
+    if hashlib.sha256(request.content.encode("utf-8")).hexdigest() != ({"bootstrap": BOOTSTRAP_SHA256, "module": EXPECTED_SHA256, "module_contracts": CONTRACTS_SHA256}[request.operation]):
         return result({"decision": {"status": "failed", "message": "composition_module_bytes_differ"}, "external_tools": [], "evidence": {"format": "text", "data": "The complete module content differs from the reviewed bytes."}}, 1)
     return result({"decision": {"status": "passed"}, "external_tools": []}, 0)
 
