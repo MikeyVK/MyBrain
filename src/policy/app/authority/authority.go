@@ -61,6 +61,8 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ver
 	for _, query := range []string{
 		`CREATE TABLE IF NOT EXISTS pol_authority_state (singleton INTEGER PRIMARY KEY CHECK (singleton=1), owner_id TEXT NOT NULL, active_endpoint TEXT NOT NULL, revision TEXT NOT NULL, epoch BIGINT NOT NULL CHECK (epoch>0))`,
 		`CREATE TABLE IF NOT EXISTS pol_authority_operations (operation_id TEXT PRIMARY KEY, kind TEXT NOT NULL, intent TEXT NOT NULL, outcome TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS pol_preview_rules (revision TEXT PRIMARY KEY, schema_version TEXT NOT NULL, rule_json TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS pol_preview_offerings (seal TEXT PRIMARY KEY, schema_version TEXT NOT NULL, offering_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_authority_decisions (operation_id TEXT PRIMARY KEY, basis_revision TEXT NOT NULL, revision TEXT NOT NULL, offering_seal TEXT NOT NULL, preview_fingerprint TEXT NOT NULL, effects TEXT NOT NULL, status TEXT NOT NULL)`,
 	} {
 		if _, err = tx.ExecContext(ctx, query); err != nil {
