@@ -36,30 +36,30 @@ func (a *Authority) Compose(ctx context.Context, admin Actor, bindings []Endpoin
 		if b.Device == "" || b.DB == nil || p.devices[b.Device] != nil {
 			return nil, ErrInvalid
 		}
-		verify := func(ctx context.Context, device, id, revision string, rule preview.Rule) error {
+		verify := func(ctx context.Context, device, id, revision string, rule preview.Rule) ([]string, error) {
 			actor := Actor{Owner: p.owner, Endpoint: device}
 			snapshot, err := a.Snapshot(ctx, actor)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if snapshot.Revision != revision {
-				return ErrStale
+				return nil, ErrStale
 			}
-			d, err := a.Decision(ctx, actor, id)
+			decision, err := a.Decision(ctx, actor, id)
 			if err != nil {
-				return err
+				return nil, err
 			}
-			if d.TargetEndpoint != device || d.Revision != revision || d.Status != "confirmed-pending" {
-				return ErrUnauthorized
+			if decision.TargetEndpoint != device || decision.Revision != revision || decision.Status != "confirmed-pending" {
+				return nil, ErrUnauthorized
 			}
 			expected, err := a.Rule(ctx, actor, revision)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if !reflect.DeepEqual(expected, rule) {
-				return ErrInvalid
+				return nil, ErrInvalid
 			}
-			return nil
+			return a.revisionAncestors(ctx, actor, revision)
 		}
 		d, err := endpoint.OpenManaged(ctx, b.DB, b.Device, b.Bootstrap, verify)
 		if err != nil {
@@ -128,4 +128,45 @@ func (p *Product) Acknowledge(ctx context.Context, actor Actor, id, revision str
 		return ErrInvalid
 	}
 	return p.authority.acknowledgeVerified(ctx, actor, id, revision)
+}
+
+// revisionAncestors reads immutable decision lineage; ambiguity fails closed.
+func (a *Authority) revisionAncestors(ctx context.Context, actor Actor, revision string) ([]string, error) {
+	if _, err := a.Snapshot(ctx, actor); err != nil {
+		return nil, err
+	}
+	if revision == "" {
+		return nil, ErrInvalid
+	}
+	tx, err := a.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if err = ensureSchema(ctx, tx); err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{revision: true}
+	var ancestors []string
+	current := revision
+	for depth := 0; depth < 1024; depth++ {
+		var n int
+		var parent string
+		if err = tx.QueryRowContext(ctx, `SELECT count(*),coalesce(min(basis_revision),'') FROM pol_authority_decisions WHERE revision=$1`, current).Scan(&n, &parent); err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			if err = tx.Commit(); err != nil {
+				return nil, err
+			}
+			return ancestors, nil
+		}
+		if n != 1 || parent == "" || seen[parent] {
+			return nil, ErrInvalid
+		}
+		seen[parent] = true
+		ancestors = append(ancestors, parent)
+		current = parent
+	}
+	return nil, ErrInvalid
 }

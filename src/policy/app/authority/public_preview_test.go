@@ -6,9 +6,7 @@ package authority_test
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -289,13 +287,8 @@ func TestPublicPreviewHoldsIncompleteAndHidesForeignMetadata(t *testing.T) {
 	}
 	observation := func(o preview.Offering) string {
 		t.Helper()
-		raw, err := json.Marshal(o)
+		ref, err := service.RecordObservation(authenticated, actor, o)
 		if err != nil {
-			t.Fatal(err)
-		}
-		sum := sha256.Sum256(raw)
-		ref := hex.EncodeToString(sum[:])
-		if _, err = db.ExecContext(ctx, `INSERT INTO pol_preview_offerings VALUES($1,'PolicyObservation/1',$2)`, ref, string(raw)); err != nil {
 			t.Fatal(err)
 		}
 		return ref
@@ -303,13 +296,17 @@ func TestPublicPreviewHoldsIncompleteAndHidesForeignMetadata(t *testing.T) {
 	partial := offer
 	partial.Complete = false
 	partialRef := observation(partial)
-	unsealed := partial
+	unsealed := offer
 	unsealed.Sealed = false
 	unsealedRef := observation(unsealed)
 	handler := service.PreviewHandler(func(*http.Request) (authority.Actor, error) { return actor, nil })
-	call := func(root, seal string) map[string]any {
+	call := func(root, seal string, grants ...string) map[string]any {
+		grant := ""
+		if len(grants) > 0 {
+			grant = grants[0]
+		}
 		t.Helper()
-		body, _ := json.Marshal(authority.PublicPreviewRequest{Root: root, Action: "metadata-index", TargetEndpoint: "B", Seal: seal, RoundChoice: "pause", ProposedRule: rule})
+		body, _ := json.Marshal(authority.PublicPreviewRequest{Root: root, Action: "metadata-index", TargetEndpoint: "B", Seal: seal, RoundChoice: "pause", GrantID: grant, ProposedRule: rule})
 		r := httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body)).WithContext(authenticated)
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
@@ -331,7 +328,8 @@ func TestPublicPreviewHoldsIncompleteAndHidesForeignMetadata(t *testing.T) {
 	}
 	check(call("root", complete), "permit", true)
 	check(call("root", partialRef), "hold", false)
-	check(call("root", unsealedRef), "hold", false)
+	check(call("root", unsealedRef), "hold", true)
+	check(call("root", partialRef, "unavailable-grant"), "hold", false)
 	foreign := call("foreign", complete)
 	if foreign["decision"] != "hold" {
 		t.Errorf("foreign root did not hold: %v", foreign)

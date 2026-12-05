@@ -149,9 +149,8 @@ func TestSharedBudgetAcrossDifferentGrants(t *testing.T) {
 		}
 		return nil
 	}
-	verify := func(context.Context, *sql.Tx, authority.ConfirmRequest) error { return nil }
 	rule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: &preview.Budget{Known: true, MaxCount: 10, MaxBytes: 24, RemainingCount: 10, RemainingBytes: 12}}
-	a, err := authority.Open(ctx, db, "owner", "A", "R1", rule, verify, auth)
+	a, err := authority.Open(ctx, db, "owner", "A", "R1", rule, authority.NewPreviewVerifier(authority.SQLPreviewSource{}), auth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +178,40 @@ func TestSharedBudgetAcrossDifferentGrants(t *testing.T) {
 	if _, err = a.UseGrant(ctxA, actorA, "grant-A", "first-use", first); err != nil {
 		t.Fatal("identical retry failed")
 	}
+	if _, err = db.ExecContext(ctx, `DROP TABLE pol_shared_budget_members`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(ctx, `ALTER TABLE pol_scoped_grants DROP COLUMN flow`); err != nil {
+		t.Fatal(err)
+	}
+	a, err = authority.Open(ctx, db, "owner", "A", "R1", rule, authority.NewPreviewVerifier(authority.SQLPreviewSource{}), auth)
+	if err != nil {
+		t.Fatal("legacy budget migration failed", err)
+	}
+	if g, err := a.UseGrant(ctxA, actorA, "grant-A", "first-use", first); err != nil || g.UsedCount != 1 || g.UsedBytes != 8 {
+		t.Fatal("retry after migration changed usage")
+	}
+
+	if _, err = a.UseGrant(ctxB, actorB, "grant-B", "same-member-other-grant", first); err != nil {
+		t.Fatal("same member was charged twice in shared ledger")
+	}
+	p, err := a.Preview(ctxA, actorA, authority.PublicPreviewRequest{Root: "root", Action: "metadata-index", TargetEndpoint: "B", Seal: second, RoundChoice: "pause", GrantID: "grant-B", ProposedRule: rule})
+	if err != nil || p.Decision != "hold" {
+		t.Fatal("shared ledger preview failed to hold")
+	}
+	confirm := authority.ConfirmRequest{Actor: actorA, OperationID: "shared-over-budget", ExpectedRevision: p.BaseRevision, NewRevision: "R2", ExpectedEpoch: p.AdminEpoch, OfferingSeal: second, PreviewFingerprint: p.Fingerprint, Effects: "metadata-index", TargetEndpoint: "B", GrantID: "grant-B", RoundChoice: "pause", NewRule: rule, OwnerConfirmed: true}
+	if _, err = a.Confirm(ctxA, confirm); !errors.Is(err, authority.ErrReevaluate) {
+		t.Fatal("shared ledger confirmation accepted over-budget offering")
+	}
 	if _, err = a.UseGrant(ctxB, actorB, "grant-B", "second-use", second); !errors.Is(err, authority.ErrReevaluate) {
 		t.Fatal("shared rule budget allowed 16 bytes against 12 remaining")
+	}
+	grant.ID = "grant-C"
+	grant.Flow = "flow-2"
+	if _, err = a.CreateGrant(ctxA, grant); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.UseGrant(ctxB, actorB, "grant-C", "distinct-flow-use", second); err != nil {
+		t.Fatal("independent flow was charged to another flow", err)
 	}
 }

@@ -28,6 +28,7 @@ type PreviewInput struct {
 	TargetEndpoint           string
 	GrantID                  string
 	LedgerCount, LedgerBytes int64
+	GrantCount, GrantBytes   int64
 	Rule                     preview.Rule
 	ProposedRule             preview.Rule
 	Offering                 preview.Offering
@@ -36,6 +37,11 @@ type PreviewResult struct {
 	Decision, Origin string
 	Origins          []string
 	Fingerprint      string
+	Count            *int   `json:"count,omitempty"`
+	Bytes            *int   `json:"bytes,omitempty"`
+	Complete         *bool  `json:"complete,omitempty"`
+	Fresh            *bool  `json:"fresh,omitempty"`
+	ObservedAt       string `json:"observed_at,omitempty"`
 }
 
 type responseCapture struct {
@@ -102,14 +108,14 @@ func NewPreviewVerifier(source EvidenceSource) PreviewVerifier {
 		if err != nil {
 			return ErrReevaluate
 		}
-		var ledgerCount, ledgerBytes int64
+		var ledgerCount, ledgerBytes, grantCount, grantBytes int64
 		if req.GrantID != "" {
-			rule, ledgerCount, ledgerBytes, err = grantPreviewBasis(ctx, tx, req.GrantID, req.TargetEndpoint, req.OfferingSeal, req.ExpectedEpoch, rule)
+			rule, ledgerCount, ledgerBytes, grantCount, grantBytes, err = grantPreviewBasis(ctx, tx, req.GrantID, req.TargetEndpoint, req.OfferingSeal, req.ExpectedEpoch, rule)
 			if err != nil {
 				return ErrReevaluate
 			}
 		}
-		result, err := EvaluatePreview(PreviewInput{Actor: req.Actor, Revision: req.ExpectedRevision, Epoch: req.ExpectedEpoch, Seal: req.OfferingSeal, Effects: req.Effects, RoundChoice: req.RoundChoice, TargetEndpoint: req.TargetEndpoint, GrantID: req.GrantID, LedgerCount: ledgerCount, LedgerBytes: ledgerBytes, Rule: rule, ProposedRule: req.NewRule, Offering: offer})
+		result, err := EvaluatePreview(PreviewInput{Actor: req.Actor, Revision: req.ExpectedRevision, Epoch: req.ExpectedEpoch, Seal: req.OfferingSeal, Effects: req.Effects, RoundChoice: req.RoundChoice, TargetEndpoint: req.TargetEndpoint, GrantID: req.GrantID, LedgerCount: ledgerCount, LedgerBytes: ledgerBytes, GrantCount: grantCount, GrantBytes: grantBytes, Rule: rule, ProposedRule: req.NewRule, Offering: offer})
 		if err != nil || (result.Decision != "permit" && result.Decision != "require-owner") || result.Fingerprint != req.PreviewFingerprint {
 			return ErrReevaluate
 		}

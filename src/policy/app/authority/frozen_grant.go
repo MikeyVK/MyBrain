@@ -115,14 +115,14 @@ func readFrozen(ctx context.Context, tx *sql.Tx, seal string) (FrozenOffering, e
 }
 
 type GrantRequest struct {
-	Actor                    Actor
-	ID, Root, Action, Target string
-	Epoch                    int64
-	MaxCount, MaxBytes       int64
-	OwnerConfirmed           bool
+	Actor                          Actor
+	ID, Root, Action, Target, Flow string
+	Epoch                          int64
+	MaxCount, MaxBytes             int64
+	OwnerConfirmed                 bool
 }
 type Grant struct {
-	ID, Root, Action, Target, Status                string
+	ID, Root, Action, Target, Flow, Status          string
 	Epoch, MaxCount, MaxBytes, UsedCount, UsedBytes int64
 }
 
@@ -133,6 +133,9 @@ func (a *Authority) CreateGrant(ctx context.Context, r GrantRequest) (Grant, err
 	}
 	if r.ID == "" || r.Root == "" || r.Action != "metadata-index" || r.Target == "" || r.Epoch < 1 || r.MaxCount < 1 || r.MaxBytes < 0 || !r.OwnerConfirmed {
 		return Grant{}, ErrInvalid
+	}
+	if r.Flow == "" {
+		r.Flow = "default"
 	}
 	intent, err := encoded(r)
 	if err != nil {
@@ -167,18 +170,27 @@ func (a *Authority) CreateGrant(ctx context.Context, r GrantRequest) (Grant, err
 	if err = grantSchema(ctx, tx); err != nil {
 		return Grant{}, err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO pol_scoped_grants VALUES($1,$2,$3,$4,$5,$6,$7,$8,0,0,'active') ON CONFLICT(id) DO NOTHING`, r.ID, intent, r.Root, r.Action, r.Target, r.Epoch, r.MaxCount, r.MaxBytes)
+	_, err = tx.ExecContext(ctx, `INSERT INTO pol_scoped_grants(id,intent,root,action,target,epoch,max_count,max_bytes,used_count,used_bytes,status,flow) VALUES($1,$2,$3,$4,$5,$6,$7,$8,0,0,'active',$9) ON CONFLICT(id) DO NOTHING`, r.ID, intent, r.Root, r.Action, r.Target, r.Epoch, r.MaxCount, r.MaxBytes, r.Flow)
 	if err != nil {
 		return Grant{}, err
 	}
 	var stored string
 	var g Grant
-	err = tx.QueryRowContext(ctx, `SELECT intent,id,root,action,target,epoch,max_count,max_bytes,used_count,used_bytes,status FROM pol_scoped_grants WHERE id=$1`, r.ID).Scan(&stored, &g.ID, &g.Root, &g.Action, &g.Target, &g.Epoch, &g.MaxCount, &g.MaxBytes, &g.UsedCount, &g.UsedBytes, &g.Status)
+	err = tx.QueryRowContext(ctx, `SELECT intent,id,root,action,target,epoch,max_count,max_bytes,used_count,used_bytes,status,flow FROM pol_scoped_grants WHERE id=$1`, r.ID).Scan(&stored, &g.ID, &g.Root, &g.Action, &g.Target, &g.Epoch, &g.MaxCount, &g.MaxBytes, &g.UsedCount, &g.UsedBytes, &g.Status, &g.Flow)
 	if err != nil {
 		return Grant{}, err
 	}
 	if stored != intent {
-		return Grant{}, ErrOperationReused
+		legacy := struct {
+			Actor                     Actor
+			ID, Root, Action, Target  string
+			Epoch, MaxCount, MaxBytes int64
+			OwnerConfirmed            bool
+		}{r.Actor, r.ID, r.Root, r.Action, r.Target, r.Epoch, r.MaxCount, r.MaxBytes, r.OwnerConfirmed}
+		prior, err := encoded(legacy)
+		if err != nil || r.Flow != "default" || stored != prior {
+			return Grant{}, ErrOperationReused
+		}
 	}
 	if err = tx.Commit(); err != nil {
 		return Grant{}, err
@@ -188,12 +200,36 @@ func (a *Authority) CreateGrant(ctx context.Context, r GrantRequest) (Grant, err
 func grantSchema(ctx context.Context, tx *sql.Tx) error {
 	for _, q := range []string{
 		`CREATE TABLE IF NOT EXISTS pol_scoped_grants (id TEXT PRIMARY KEY,intent TEXT NOT NULL,root TEXT NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,epoch BIGINT NOT NULL,max_count BIGINT NOT NULL,max_bytes BIGINT NOT NULL,used_count BIGINT NOT NULL,used_bytes BIGINT NOT NULL,status TEXT NOT NULL)`,
+		`ALTER TABLE pol_scoped_grants ADD COLUMN IF NOT EXISTS flow TEXT NOT NULL DEFAULT 'default'`,
+		`CREATE TABLE IF NOT EXISTS pol_shared_budget_members (root TEXT NOT NULL,action TEXT NOT NULL,flow TEXT NOT NULL,epoch BIGINT NOT NULL,member_id TEXT NOT NULL,member_bytes BIGINT NOT NULL,PRIMARY KEY(root,action,flow,epoch,member_id))`,
 		`CREATE TABLE IF NOT EXISTS pol_grant_members (grant_id TEXT NOT NULL,member_id TEXT NOT NULL,member_bytes BIGINT NOT NULL,PRIMARY KEY(grant_id,member_id))`,
 		`CREATE TABLE IF NOT EXISTS pol_grant_uses (operation_id TEXT PRIMARY KEY,grant_id TEXT NOT NULL,seal TEXT NOT NULL)`,
 	} {
 		if _, err := tx.ExecContext(ctx, q); err != nil {
 			return err
 		}
+	}
+	var conflicts int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM (SELECT g.root,g.action,g.flow,g.epoch,m.member_id FROM pol_grant_members m JOIN pol_scoped_grants g ON g.id=m.grant_id GROUP BY g.root,g.action,g.flow,g.epoch,m.member_id HAVING min(m.member_bytes)<>max(m.member_bytes)) bad`).Scan(&conflicts); err != nil {
+		return err
+	}
+	if conflicts != 0 {
+		return ErrReevaluate
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM pol_scoped_grants g LEFT JOIN (SELECT grant_id,count(*) AS n,coalesce(sum(member_bytes),0)::bigint AS bytes FROM pol_grant_members GROUP BY grant_id) m ON m.grant_id=g.id WHERE g.used_count<>coalesce(m.n,0) OR g.used_bytes<>coalesce(m.bytes,0)`).Scan(&conflicts); err != nil {
+		return err
+	}
+	if conflicts != 0 {
+		return ErrReevaluate
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM pol_grant_members m JOIN pol_scoped_grants g ON g.id=m.grant_id JOIN pol_shared_budget_members s ON s.root=g.root AND s.action=g.action AND s.flow=g.flow AND s.epoch=g.epoch AND s.member_id=m.member_id WHERE s.member_bytes<>m.member_bytes`).Scan(&conflicts); err != nil {
+		return err
+	}
+	if conflicts != 0 {
+		return ErrReevaluate
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO pol_shared_budget_members(root,action,flow,epoch,member_id,member_bytes) SELECT g.root,g.action,g.flow,g.epoch,m.member_id,min(m.member_bytes) FROM pol_grant_members m JOIN pol_scoped_grants g ON g.id=m.grant_id GROUP BY g.root,g.action,g.flow,g.epoch,m.member_id ON CONFLICT(root,action,flow,epoch,member_id) DO NOTHING`); err != nil {
+		return err
 	}
 	return nil
 }
@@ -271,7 +307,7 @@ func (a *Authority) UseGrant(ctx context.Context, actor Actor, grantID, operatio
 		return Grant{}, err
 	}
 	var g Grant
-	err = tx.QueryRowContext(ctx, `SELECT id,root,action,target,epoch,max_count,max_bytes,used_count,used_bytes,status FROM pol_scoped_grants WHERE id=$1 FOR UPDATE`, grantID).Scan(&g.ID, &g.Root, &g.Action, &g.Target, &g.Epoch, &g.MaxCount, &g.MaxBytes, &g.UsedCount, &g.UsedBytes, &g.Status)
+	err = tx.QueryRowContext(ctx, `SELECT id,root,action,target,epoch,max_count,max_bytes,used_count,used_bytes,status,flow FROM pol_scoped_grants WHERE id=$1 FOR UPDATE`, grantID).Scan(&g.ID, &g.Root, &g.Action, &g.Target, &g.Epoch, &g.MaxCount, &g.MaxBytes, &g.UsedCount, &g.UsedBytes, &g.Status, &g.Flow)
 	if err != nil {
 		return Grant{}, err
 	}
@@ -330,11 +366,42 @@ func (a *Authority) UseGrant(ctx context.Context, actor Actor, grantID, operatio
 		addCount++
 		addBytes += m.Bytes
 	}
+	sharedCount, sharedBytes, err := sharedBudgetUsage(ctx, tx, g.Root, g.Action, g.Flow, g.Epoch)
+	if err != nil {
+		return Grant{}, err
+	}
+	var sharedAddCount, sharedAddBytes int64
+	for _, m := range f.Members {
+		var size int64
+		err = tx.QueryRowContext(ctx, `SELECT member_bytes FROM pol_shared_budget_members WHERE root=$1 AND action=$2 AND flow=$3 AND epoch=$4 AND member_id=$5`, g.Root, g.Action, g.Flow, g.Epoch, m.ID).Scan(&size)
+		if err == nil {
+			if size != m.Bytes {
+				return Grant{}, ErrReevaluate
+			}
+			continue
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return Grant{}, err
+		}
+		if sharedAddBytes > math.MaxInt64-m.Bytes {
+			return Grant{}, ErrInvalid
+		}
+		sharedAddCount++
+		sharedAddBytes += m.Bytes
+	}
+	if rule.Budget == nil || !rule.Budget.Known || rule.Budget.RemainingCount < 0 || rule.Budget.RemainingBytes < 0 || sharedCount > int64(rule.Budget.RemainingCount) || sharedBytes > int64(rule.Budget.RemainingBytes) || sharedAddCount > int64(rule.Budget.RemainingCount)-sharedCount || sharedAddBytes > int64(rule.Budget.RemainingBytes)-sharedBytes {
+		return Grant{}, ErrReevaluate
+	}
 	if addCount > g.MaxCount-g.UsedCount || addBytes > g.MaxBytes-g.UsedBytes {
 		return Grant{}, ErrReevaluate
 	}
 	for _, m := range f.Members {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO pol_grant_members VALUES($1,$2,$3) ON CONFLICT(grant_id,member_id) DO NOTHING`, grantID, m.ID, m.Bytes); err != nil {
+			return Grant{}, err
+		}
+	}
+	for _, m := range f.Members {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO pol_shared_budget_members VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(root,action,flow,epoch,member_id) DO NOTHING`, g.Root, g.Action, g.Flow, g.Epoch, m.ID, m.Bytes); err != nil {
 			return Grant{}, err
 		}
 	}
@@ -354,51 +421,75 @@ func (a *Authority) UseGrant(ctx context.Context, actor Actor, grantID, operatio
 
 // grantPreviewBasis loads the current committed ledger in the preview transaction.
 // Previously reserved members count toward this offering without a second charge.
-func grantPreviewBasis(ctx context.Context, tx *sql.Tx, id, target, seal string, epoch int64, rule preview.Rule) (preview.Rule, int64, int64, error) {
-	var root, action, device, status string
+func sharedBudgetUsage(ctx context.Context, tx *sql.Tx, root, action, flow string, epoch int64) (int64, int64, error) {
+	var count, total int64
+	err := tx.QueryRowContext(ctx, `SELECT count(*),coalesce(sum(member_bytes),0)::bigint FROM pol_shared_budget_members WHERE root=$1 AND action=$2 AND flow=$3 AND epoch=$4`, root, action, flow, epoch).Scan(&count, &total)
+	return count, total, err
+}
+func grantPreviewBasis(ctx context.Context, tx *sql.Tx, id, target, seal string, epoch int64, rule preview.Rule) (preview.Rule, int64, int64, int64, int64, error) {
+	var root, action, device, status, flow string
 	var grantEpoch, maxCount, maxBytes, usedCount, usedBytes int64
-	err := tx.QueryRowContext(ctx, `SELECT root,action,target,status,epoch,max_count,max_bytes,used_count,used_bytes FROM pol_scoped_grants WHERE id=$1`, id).Scan(&root, &action, &device, &status, &grantEpoch, &maxCount, &maxBytes, &usedCount, &usedBytes)
+	err := tx.QueryRowContext(ctx, `SELECT root,action,target,status,epoch,max_count,max_bytes,used_count,used_bytes,flow FROM pol_scoped_grants WHERE id=$1`, id).Scan(&root, &action, &device, &status, &grantEpoch, &maxCount, &maxBytes, &usedCount, &usedBytes, &flow)
 	if err != nil {
-		return preview.Rule{}, 0, 0, err
+		return preview.Rule{}, 0, 0, 0, 0, err
 	}
 	limit := int64(^uint(0) >> 1)
-	if status != "active" || (device != "all" && device != target) || grantEpoch != epoch || root != rule.Root || action != rule.Action || maxCount < 0 || maxBytes < 0 || usedCount < 0 || usedBytes < 0 || usedCount > maxCount || usedBytes > maxBytes || maxCount > limit || maxBytes > limit || rule.Budget == nil {
-		return preview.Rule{}, 0, 0, ErrReevaluate
+	if status != "active" || (device != "all" && device != target) || grantEpoch != epoch || root != rule.Root || action != rule.Action || maxCount < 0 || maxBytes < 0 || usedCount < 0 || usedBytes < 0 || usedCount > maxCount || usedBytes > maxBytes || maxCount > limit || maxBytes > limit || rule.Budget == nil || !rule.Budget.Known || rule.Budget.RemainingCount < 0 || rule.Budget.RemainingBytes < 0 {
+		return preview.Rule{}, 0, 0, 0, 0, ErrReevaluate
 	}
 	frozen, err := readFrozen(ctx, tx, seal)
 	if err != nil {
-		return preview.Rule{}, 0, 0, err
+		return preview.Rule{}, 0, 0, 0, 0, err
 	}
-	var matchedCount, matchedBytes int64
+	sharedCount, sharedBytes, err := sharedBudgetUsage(ctx, tx, root, action, flow, epoch)
+	if err != nil {
+		return preview.Rule{}, 0, 0, 0, 0, err
+	}
+	if sharedCount > int64(rule.Budget.RemainingCount) || sharedBytes > int64(rule.Budget.RemainingBytes) {
+		return preview.Rule{}, 0, 0, 0, 0, ErrReevaluate
+	}
+	var grantMatchedCount, grantMatchedBytes, sharedMatchedCount, sharedMatchedBytes int64
 	for _, m := range frozen.Members {
 		var n int64
 		err = tx.QueryRowContext(ctx, `SELECT member_bytes FROM pol_grant_members WHERE grant_id=$1 AND member_id=$2`, id, m.ID).Scan(&n)
 		if err == nil {
 			if n != m.Bytes {
-				return preview.Rule{}, 0, 0, ErrReevaluate
+				return preview.Rule{}, 0, 0, 0, 0, ErrReevaluate
 			}
-			matchedCount++
-			matchedBytes += n
+			grantMatchedCount++
+			grantMatchedBytes += n
 		} else if !errors.Is(err, sql.ErrNoRows) {
-			return preview.Rule{}, 0, 0, err
+			return preview.Rule{}, 0, 0, 0, 0, err
+		}
+		err = tx.QueryRowContext(ctx, `SELECT member_bytes FROM pol_shared_budget_members WHERE root=$1 AND action=$2 AND flow=$3 AND epoch=$4 AND member_id=$5`, root, action, flow, epoch, m.ID).Scan(&n)
+		if err == nil {
+			if n != m.Bytes {
+				return preview.Rule{}, 0, 0, 0, 0, ErrReevaluate
+			}
+			sharedMatchedCount++
+			sharedMatchedBytes += n
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return preview.Rule{}, 0, 0, 0, 0, err
 		}
 	}
-	budget := *rule.Budget
-	countLeft := maxCount - usedCount + matchedCount
-	bytesLeft := maxBytes - usedBytes + matchedBytes
-	if countLeft > maxCount || bytesLeft > maxBytes {
-		return preview.Rule{}, 0, 0, ErrReevaluate
+	if grantMatchedCount > usedCount || grantMatchedBytes > usedBytes || sharedMatchedCount > sharedCount || sharedMatchedBytes > sharedBytes {
+		return preview.Rule{}, 0, 0, 0, 0, ErrReevaluate
 	}
+	grantCountLeft := maxCount - usedCount + grantMatchedCount
+	grantBytesLeft := maxBytes - usedBytes + grantMatchedBytes
+	sharedCountLeft := int64(rule.Budget.RemainingCount) - sharedCount + sharedMatchedCount
+	sharedBytesLeft := int64(rule.Budget.RemainingBytes) - sharedBytes + sharedMatchedBytes
 	min := func(a, b int) int {
 		if a < b {
 			return a
 		}
 		return b
 	}
+	budget := *rule.Budget
 	budget.MaxCount = min(budget.MaxCount, int(maxCount))
 	budget.MaxBytes = min(budget.MaxBytes, int(maxBytes))
-	budget.RemainingCount = min(budget.RemainingCount, int(countLeft))
-	budget.RemainingBytes = min(budget.RemainingBytes, int(bytesLeft))
+	budget.RemainingCount = min(int(grantCountLeft), int(sharedCountLeft))
+	budget.RemainingBytes = min(int(grantBytesLeft), int(sharedBytesLeft))
 	rule.Budget = &budget
-	return rule, usedCount, usedBytes, nil
+	return rule, sharedCount, sharedBytes, usedCount, usedBytes, nil
 }

@@ -125,6 +125,15 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ini
 	if storedOwner != owner {
 		return nil, ErrUnauthorized
 	}
+	var hasGrants bool
+	if err = tx.QueryRowContext(ctx, `SELECT to_regclass('pol_scoped_grants') IS NOT NULL`).Scan(&hasGrants); err != nil {
+		return nil, err
+	}
+	if hasGrants {
+		if err = grantSchema(ctx, tx); err != nil {
+			return nil, err
+		}
+	}
 	if err = tx.Commit(); err != nil {
 		return nil, err
 	}

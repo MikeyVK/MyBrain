@@ -14,6 +14,7 @@ import (
 
 var (
 	ErrInvalid         = errors.New("invalid endpoint record")
+	ErrStale           = errors.New("stale endpoint installation")
 	ErrPrivate         = errors.New("private record cannot be shared")
 	ErrOperationReused = errors.New("operation identifier reused")
 )
@@ -28,7 +29,7 @@ type Driver struct {
 	db            *sql.DB
 	device        string
 	bootstrap     contracts.AgentBoot
-	verifyInstall func(context.Context, string, string, string, preview.Rule) error
+	verifyInstall func(context.Context, string, string, string, preview.Rule) ([]string, error)
 }
 
 func Open(ctx context.Context, db *sql.DB, device string, raw []byte) (*Driver, error) {
@@ -79,7 +80,7 @@ func Open(ctx context.Context, db *sql.DB, device string, raw []byte) (*Driver, 
 }
 
 // OpenManaged binds the verifier at composition time; installation requests cannot choose it.
-func OpenManaged(ctx context.Context, db *sql.DB, device string, raw []byte, verify func(context.Context, string, string, string, preview.Rule) error) (*Driver, error) {
+func OpenManaged(ctx context.Context, db *sql.DB, device string, raw []byte, verify func(context.Context, string, string, string, preview.Rule) ([]string, error)) (*Driver, error) {
 	if verify == nil {
 		return nil, ErrInvalid
 	}
@@ -276,7 +277,8 @@ func (d *Driver) Install(ctx context.Context, id, revision string, rule preview.
 	if id == "" || id == "current" || revision == "" || d.verifyInstall == nil || rule.Root == "" || rule.Action != "metadata-index" {
 		return ErrInvalid
 	}
-	if err := d.verifyInstall(ctx, d.device, id, revision, rule); err != nil {
+	ancestors, err := d.verifyInstall(ctx, d.device, id, revision, rule)
+	if err != nil {
 		return err
 	}
 	receipt := Entry{OperationID: "installed:" + id, OriginDevice: d.device, Disclosure: "private", Reach: "device-only", Root: rule.Root, BaseRevision: revision, BaseEpoch: 1, RoundChoice: "pause", Kind: "installed", Rule: rule}
@@ -295,6 +297,32 @@ func (d *Driver) Install(ctx context.Context, id, revision string, rule preview.
 		return err
 	}
 	defer tx.Rollback()
+	var existingJSON string
+	var existingVersion int
+	err = tx.QueryRowContext(ctx, `SELECT version,entry_json FROM endpoint_entries WHERE operation_id='installed:current'`).Scan(&existingVersion, &existingJSON)
+	if err == nil {
+		var installed Entry
+		if existingVersion != 1 || json.Unmarshal([]byte(existingJSON), &installed) != nil || !valid(installed) || installed.Kind != "installed" || installed.OriginDevice != d.device {
+			return ErrInvalid
+		}
+		if installed.BaseRevision == revision && existingJSON != string(effective) {
+			return ErrInvalid
+		}
+		if installed.BaseRevision != revision {
+			allowed := false
+			for _, prior := range ancestors {
+				if prior == installed.BaseRevision {
+					allowed = true
+					break
+				}
+			}
+			if !allowed {
+				return ErrStale
+			}
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
 	result, err := tx.ExecContext(ctx, `INSERT INTO endpoint_entries VALUES (?,1,?,?,?,?,?) ON CONFLICT(operation_id) DO NOTHING`, receipt.OperationID, receipt.OriginDevice, receipt.Disclosure, receipt.Kind, 0, string(raw))
 	if err != nil {
 		return err

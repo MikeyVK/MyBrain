@@ -15,11 +15,17 @@ type PublicPreviewRequest struct {
 	ProposedRule                                             preview.Rule
 }
 type PublicPreview struct {
-	Decision, Origin string
-	Origins          []string
-	BaseRevision     string
-	AdminEpoch       int64
-	Fingerprint      string
+	Decision     string   `json:"decision"`
+	Origin       string   `json:"origin,omitempty"`
+	Origins      []string `json:"origins,omitempty"`
+	BaseRevision string   `json:"base_revision,omitempty"`
+	AdminEpoch   int64    `json:"admin_epoch,omitempty"`
+	Fingerprint  string   `json:"fingerprint,omitempty"`
+	Count        *int     `json:"count,omitempty"`
+	Bytes        *int     `json:"bytes,omitempty"`
+	Complete     *bool    `json:"complete,omitempty"`
+	Fresh        *bool    `json:"fresh,omitempty"`
+	ObservedAt   string   `json:"observed_at,omitempty"`
 }
 
 // Preview reads one consistent authenticated database snapshot and never writes.
@@ -46,31 +52,53 @@ func (a *Authority) Preview(ctx context.Context, actor Actor, r PublicPreviewReq
 	if owner != actor.Owner {
 		return PublicPreview{}, ErrUnauthorized
 	}
-	if _, err = readFrozen(ctx, tx, r.Seal); err != nil {
+	var offerVersion string
+	if err = tx.QueryRowContext(ctx, `SELECT schema_version FROM pol_preview_offerings WHERE seal=$1`, r.Seal).Scan(&offerVersion); err != nil {
+		return PublicPreview{}, err
+	}
+	if offerVersion != "FrozenOffering/1" && offerVersion != "PolicyObservation/1" {
 		return PublicPreview{}, ErrReevaluate
+	}
+	if offerVersion == "FrozenOffering/1" {
+		if _, err = readFrozen(ctx, tx, r.Seal); err != nil {
+			return PublicPreview{}, ErrReevaluate
+		}
 	}
 	rule, offer, err := (SQLPreviewSource{}).ReadPreviewInputs(ctx, tx, revision, r.Seal)
 	if err != nil {
 		return PublicPreview{}, err
 	}
-	if rule.Root != r.Root || rule.Action != r.Action || offer.Root != r.Root {
-		return PublicPreview{}, ErrInvalid
+	if rule.Root != r.Root || offer.Root != r.Root {
+		if err = tx.Commit(); err != nil {
+			return PublicPreview{}, err
+		}
+		return PublicPreview{Decision: "hold"}, nil
 	}
-	var ledgerCount, ledgerBytes int64
-	if r.GrantID != "" {
-		rule, ledgerCount, ledgerBytes, err = grantPreviewBasis(ctx, tx, r.GrantID, r.TargetEndpoint, r.Seal, epoch, rule)
+	if rule.Action != r.Action {
+		if err = tx.Commit(); err != nil {
+			return PublicPreview{}, err
+		}
+		return PublicPreview{Decision: "hold", Count: &offer.Count, Bytes: &offer.Bytes, Complete: &offer.Complete, Fresh: &offer.Fresh, ObservedAt: offer.ObservedAt}, nil
+	}
+	var ledgerCount, ledgerBytes, grantCount, grantBytes int64
+	if r.GrantID != "" && offerVersion == "FrozenOffering/1" {
+		rule, ledgerCount, ledgerBytes, grantCount, grantBytes, err = grantPreviewBasis(ctx, tx, r.GrantID, r.TargetEndpoint, r.Seal, epoch, rule)
 		if err != nil {
 			return PublicPreview{}, err
 		}
 	}
-	result, err := EvaluatePreview(PreviewInput{Actor: actor, Revision: revision, Epoch: epoch, Seal: r.Seal, Effects: r.Action, RoundChoice: r.RoundChoice, TargetEndpoint: r.TargetEndpoint, GrantID: r.GrantID, LedgerCount: ledgerCount, LedgerBytes: ledgerBytes, Rule: rule, ProposedRule: r.ProposedRule, Offering: offer})
+	result, err := EvaluatePreview(PreviewInput{Actor: actor, Revision: revision, Epoch: epoch, Seal: r.Seal, Effects: r.Action, RoundChoice: r.RoundChoice, TargetEndpoint: r.TargetEndpoint, GrantID: r.GrantID, LedgerCount: ledgerCount, LedgerBytes: ledgerBytes, GrantCount: grantCount, GrantBytes: grantBytes, Rule: rule, ProposedRule: r.ProposedRule, Offering: offer})
 	if err != nil {
 		return PublicPreview{}, err
 	}
 	if err = tx.Commit(); err != nil {
 		return PublicPreview{}, err
 	}
-	return PublicPreview{Decision: result.Decision, Origin: result.Origin, Origins: result.Origins, BaseRevision: revision, AdminEpoch: epoch, Fingerprint: result.Fingerprint}, nil
+	if offerVersion == "PolicyObservation/1" {
+		result.Decision = "hold"
+		result.Fingerprint = ""
+	}
+	return PublicPreview{Decision: result.Decision, Origin: result.Origin, Origins: result.Origins, BaseRevision: revision, AdminEpoch: epoch, Fingerprint: result.Fingerprint, Count: result.Count, Bytes: result.Bytes, Complete: result.Complete, Fresh: result.Fresh, ObservedAt: result.ObservedAt}, nil
 }
 
 // PreviewHandler is bound once by the trusted authenticated application composition.

@@ -296,6 +296,24 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if err = product.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision); !errors.Is(err, authority.ErrStale) {
 		t.Fatal("stale receipt accepted for current installation")
 	}
+	product2, err := service.Compose(ctxB, actorB, []authority.EndpointBinding{{Device: "A", DB: dbA, Bootstrap: boot("A")}, {Device: "B", DB: dbB, Bootstrap: boot("B")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = product2.Install(ctxB, actorB, "newer-decision"); err != nil {
+		t.Fatal("ordinary R3 install failed", err)
+	}
+	currentB, _ := product2.Endpoint("B")
+	currentRev, currentRule, err := currentB.Effective(ctx)
+	if err != nil || currentRev != "R3" || !reflect.DeepEqual(currentRule, chosen) {
+		t.Fatal("newer installation not effective")
+	}
+	if prior, err := currentB.Acknowledgment(ctx, decision.OperationID); err != nil || prior != "R2" {
+		t.Fatal("historical R2 receipt changed")
+	}
+	if newer, err := currentB.Acknowledgment(ctx, "newer-decision"); err != nil || newer != "R3" {
+		t.Fatal("newer receipt missing")
+	}
 	history, err := service.Decision(ctxB, actorB, decision.OperationID)
 	if err != nil || history.BasisRevision != "R1" || history.OfferingSeal != seal {
 		t.Fatal("historical basis lost")

@@ -245,12 +245,13 @@ func TestDelayedOlderInstallationCannotReplaceNewer(t *testing.T) {
 	defer db.Close()
 	entered := make(chan struct{})
 	release := make(chan struct{})
-	verify := func(ctx context.Context, device, id, revision string, rule preview.Rule) error {
+	verify := func(ctx context.Context, device, id, revision string, rule preview.Rule) ([]string, error) {
 		if revision == "R2" {
 			close(entered)
 			<-release
+			return []string{"R1"}, nil
 		}
-		return nil
+		return []string{"R2", "R1"}, nil
 	}
 	d, err := endpoint.OpenManaged(ctx, db, "A", raw, verify)
 	if err != nil {
