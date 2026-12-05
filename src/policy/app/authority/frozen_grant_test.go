@@ -55,7 +55,7 @@ func TestFrozenMembersAndSharedBudget(t *testing.T) {
 		return nil
 	}
 	verify := func(context.Context, *sql.Tx, authority.ConfirmRequest) error { return nil }
-	rule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true}
+	rule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: &preview.Budget{Known: true, MaxCount: 2, MaxBytes: 12, RemainingCount: 2, RemainingBytes: 12}}
 	a, err := authority.Open(ctx, db, "owner", "A", "R1", rule, verify, auth)
 	if err != nil {
 		t.Fatal(err)

@@ -1,14 +1,18 @@
 // pgmcp:v1 id=go_source pv=1.0.0 pf=2D1MeTCnP-d2PrjB sf=HGdpMOxjoeOCQZLf
-
-// pgmcp:v1 id=go_source pv=1.0.0 pf=2D1MeTCnP-d2PrjB sf=HGdpMOxjoeOCQZLf
 package authority
 
 import (
 	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"github.com/mikeyvk/mybrain/policy/go/preview"
+	"math"
 )
 
+// FrozenMember identifies one opaque, bounded member of a sealed offering.
 type FrozenMember struct {
 	ID    string
 	Bytes int64
@@ -17,6 +21,99 @@ type FrozenOffering struct {
 	Offering preview.Offering
 	Members  []FrozenMember
 }
+
+// FrozenSeal binds the complete ordered set of member identifiers and sizes.
+func FrozenSeal(f FrozenOffering) (string, error) {
+	o := f.Offering
+	if !o.Sealed || !o.Complete || o.Root == "" || o.Count != len(f.Members) || o.Count == 0 || o.Bytes < 0 {
+		return "", ErrInvalid
+	}
+	var total int64
+	previous := ""
+	for _, m := range f.Members {
+		if m.ID == "" || m.ID <= previous || m.Bytes < 0 || m.Bytes > math.MaxInt64-total {
+			return "", ErrInvalid
+		}
+		previous = m.ID
+		total += m.Bytes
+	}
+	if total != int64(o.Bytes) {
+		return "", ErrInvalid
+	}
+	raw, err := json.Marshal(f)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// RegisterFrozen records an authenticated inventory seal; it does not grant or dispatch.
+func (a *Authority) RegisterFrozen(ctx context.Context, actor Actor, f FrozenOffering) (string, error) {
+	if _, err := a.Snapshot(ctx, actor); err != nil {
+		return "", err
+	}
+	seal, err := FrozenSeal(f)
+	if err != nil {
+		return "", err
+	}
+	raw, err := json.Marshal(f)
+	if err != nil {
+		return "", err
+	}
+	if len(raw) > 65536 {
+		return "", ErrInvalid
+	}
+	tx, err := begin(ctx, a.db)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	if err = ensureSchema(ctx, tx); err != nil {
+		return "", err
+	}
+	state, err := lockedState(ctx, tx)
+	if err != nil {
+		return "", err
+	}
+	if state.Owner != actor.Owner {
+		return "", ErrUnauthorized
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO pol_preview_offerings(seal,schema_version,offering_json) VALUES($1,'FrozenOffering/1',$2) ON CONFLICT(seal) DO NOTHING`, seal, string(raw))
+	if err != nil {
+		return "", err
+	}
+	var version, stored string
+	if err = tx.QueryRowContext(ctx, `SELECT schema_version,offering_json FROM pol_preview_offerings WHERE seal=$1`, seal).Scan(&version, &stored); err != nil {
+		return "", err
+	}
+	if version != "FrozenOffering/1" || stored != string(raw) {
+		return "", ErrInvalid
+	}
+	if err = tx.Commit(); err != nil {
+		return "", err
+	}
+	return seal, nil
+}
+func readFrozen(ctx context.Context, tx *sql.Tx, seal string) (FrozenOffering, error) {
+	var version, raw string
+	if err := tx.QueryRowContext(ctx, `SELECT schema_version,offering_json FROM pol_preview_offerings WHERE seal=$1`, seal).Scan(&version, &raw); err != nil {
+		return FrozenOffering{}, err
+	}
+	if version != "FrozenOffering/1" {
+		return FrozenOffering{}, ErrInvalid
+	}
+	f, err := decodeCanonical[FrozenOffering](raw)
+	if err != nil {
+		return FrozenOffering{}, err
+	}
+	actual, err := FrozenSeal(f)
+	if err != nil || actual != seal {
+		return FrozenOffering{}, ErrInvalid
+	}
+	return f, nil
+}
+
 type GrantRequest struct {
 	Actor                    Actor
 	ID, Root, Action, Target string
@@ -29,18 +126,228 @@ type Grant struct {
 	Epoch, MaxCount, MaxBytes, UsedCount, UsedBytes int64
 }
 
-var errGrantUnimplemented = errors.New("grant not implemented")
+// CreateGrant creates a scoped continuing allowance only by an explicit current owner command.
+func (a *Authority) CreateGrant(ctx context.Context, r GrantRequest) (Grant, error) {
+	if _, err := a.Snapshot(ctx, r.Actor); err != nil {
+		return Grant{}, err
+	}
+	if r.ID == "" || r.Root == "" || r.Action != "metadata-index" || r.Target == "" || r.Epoch < 1 || r.MaxCount < 1 || r.MaxBytes < 0 || !r.OwnerConfirmed {
+		return Grant{}, ErrInvalid
+	}
+	intent, err := encoded(r)
+	if err != nil {
+		return Grant{}, err
+	}
+	tx, err := begin(ctx, a.db)
+	if err != nil {
+		return Grant{}, err
+	}
+	defer tx.Rollback()
+	if err = ensureSchema(ctx, tx); err != nil {
+		return Grant{}, err
+	}
+	state, err := lockedState(ctx, tx)
+	if err != nil {
+		return Grant{}, err
+	}
+	if state.Owner != r.Actor.Owner || state.ActiveEndpoint != r.Actor.Endpoint {
+		return Grant{}, ErrUnauthorized
+	}
+	if state.Epoch != r.Epoch {
+		return Grant{}, ErrStale
+	}
+	var ruleVersion, ruleRaw string
+	if err = tx.QueryRowContext(ctx, `SELECT schema_version,rule_json FROM pol_preview_rules WHERE revision=$1`, state.Revision).Scan(&ruleVersion, &ruleRaw); err != nil {
+		return Grant{}, err
+	}
+	rule, err := decodeCanonical[preview.Rule](ruleRaw)
+	if err != nil || ruleVersion != "PolicyRule/1" || rule.Root != r.Root || rule.Action != r.Action {
+		return Grant{}, ErrInvalid
+	}
+	if err = grantSchema(ctx, tx); err != nil {
+		return Grant{}, err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO pol_scoped_grants VALUES($1,$2,$3,$4,$5,$6,$7,$8,0,0,'active') ON CONFLICT(id) DO NOTHING`, r.ID, intent, r.Root, r.Action, r.Target, r.Epoch, r.MaxCount, r.MaxBytes)
+	if err != nil {
+		return Grant{}, err
+	}
+	var stored string
+	var g Grant
+	err = tx.QueryRowContext(ctx, `SELECT intent,id,root,action,target,epoch,max_count,max_bytes,used_count,used_bytes,status FROM pol_scoped_grants WHERE id=$1`, r.ID).Scan(&stored, &g.ID, &g.Root, &g.Action, &g.Target, &g.Epoch, &g.MaxCount, &g.MaxBytes, &g.UsedCount, &g.UsedBytes, &g.Status)
+	if err != nil {
+		return Grant{}, err
+	}
+	if stored != intent {
+		return Grant{}, ErrOperationReused
+	}
+	if err = tx.Commit(); err != nil {
+		return Grant{}, err
+	}
+	return g, nil
+}
+func grantSchema(ctx context.Context, tx *sql.Tx) error {
+	for _, q := range []string{
+		`CREATE TABLE IF NOT EXISTS pol_scoped_grants (id TEXT PRIMARY KEY,intent TEXT NOT NULL,root TEXT NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,epoch BIGINT NOT NULL,max_count BIGINT NOT NULL,max_bytes BIGINT NOT NULL,used_count BIGINT NOT NULL,used_bytes BIGINT NOT NULL,status TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS pol_grant_members (grant_id TEXT NOT NULL,member_id TEXT NOT NULL,member_bytes BIGINT NOT NULL,PRIMARY KEY(grant_id,member_id))`,
+		`CREATE TABLE IF NOT EXISTS pol_grant_uses (operation_id TEXT PRIMARY KEY,grant_id TEXT NOT NULL,seal TEXT NOT NULL)`,
+	} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
-func FrozenSeal(FrozenOffering) (string, error) { return "constant", nil }
-func (a *Authority) RegisterFrozen(context.Context, Actor, FrozenOffering) (string, error) {
-	return "", errGrantUnimplemented
+// SetGrantStatus pauses or irrevocably revokes an existing grant under the current administrator.
+func (a *Authority) SetGrantStatus(ctx context.Context, actor Actor, id, status string, epoch int64) error {
+	if _, err := a.Snapshot(ctx, actor); err != nil {
+		return err
+	}
+	if id == "" || (status != "active" && status != "paused" && status != "revoked") {
+		return ErrInvalid
+	}
+	tx, err := begin(ctx, a.db)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = ensureSchema(ctx, tx); err != nil {
+		return err
+	}
+	s, err := lockedState(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if s.Owner != actor.Owner || s.ActiveEndpoint != actor.Endpoint {
+		return ErrUnauthorized
+	}
+	if s.Epoch != epoch {
+		return ErrStale
+	}
+	if err = grantSchema(ctx, tx); err != nil {
+		return err
+	}
+	var current string
+	var grantEpoch int64
+	if err = tx.QueryRowContext(ctx, `SELECT status,epoch FROM pol_scoped_grants WHERE id=$1 FOR UPDATE`, id).Scan(&current, &grantEpoch); err != nil {
+		return err
+	}
+	if grantEpoch != epoch {
+		return ErrStale
+	}
+	if current == "revoked" && status != "revoked" {
+		return ErrInvalid
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE pol_scoped_grants SET status=$1 WHERE id=$2`, status, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
-func (a *Authority) CreateGrant(context.Context, GrantRequest) (Grant, error) {
-	return Grant{}, errGrantUnimplemented
-}
-func (a *Authority) SetGrantStatus(context.Context, Actor, string, string, int64) error {
-	return errGrantUnimplemented
-}
-func (a *Authority) UseGrant(context.Context, Actor, string, string, string) (Grant, error) {
-	return Grant{}, errGrantUnimplemented
+
+// UseGrant reserves newly encountered members once, within the grant's shared budget.
+func (a *Authority) UseGrant(ctx context.Context, actor Actor, grantID, operationID, seal string) (Grant, error) {
+	if _, err := a.Snapshot(ctx, actor); err != nil {
+		return Grant{}, err
+	}
+	if grantID == "" || operationID == "" || seal == "" {
+		return Grant{}, ErrInvalid
+	}
+	tx, err := begin(ctx, a.db)
+	if err != nil {
+		return Grant{}, err
+	}
+	defer tx.Rollback()
+	if err = ensureSchema(ctx, tx); err != nil {
+		return Grant{}, err
+	}
+	state, err := lockedState(ctx, tx)
+	if err != nil {
+		return Grant{}, err
+	}
+	if state.Owner != actor.Owner {
+		return Grant{}, ErrUnauthorized
+	}
+	if err = grantSchema(ctx, tx); err != nil {
+		return Grant{}, err
+	}
+	var g Grant
+	err = tx.QueryRowContext(ctx, `SELECT id,root,action,target,epoch,max_count,max_bytes,used_count,used_bytes,status FROM pol_scoped_grants WHERE id=$1 FOR UPDATE`, grantID).Scan(&g.ID, &g.Root, &g.Action, &g.Target, &g.Epoch, &g.MaxCount, &g.MaxBytes, &g.UsedCount, &g.UsedBytes, &g.Status)
+	if err != nil {
+		return Grant{}, err
+	}
+	if g.Status != "active" || g.Target != actor.Endpoint || g.Epoch != state.Epoch {
+		return Grant{}, ErrUnauthorized
+	}
+	f, err := readFrozen(ctx, tx, seal)
+	if err != nil {
+		return Grant{}, err
+	}
+	if f.Offering.Root != g.Root || !f.Offering.Fresh {
+		return Grant{}, ErrInvalid
+	}
+	var ruleVersion, ruleRaw string
+	if err = tx.QueryRowContext(ctx, `SELECT schema_version,rule_json FROM pol_preview_rules WHERE revision=$1`, state.Revision).Scan(&ruleVersion, &ruleRaw); err != nil {
+		return Grant{}, err
+	}
+	rule, err := decodeCanonical[preview.Rule](ruleRaw)
+	if err != nil || ruleVersion != "PolicyRule/1" || rule.Root != g.Root || rule.Action != g.Action {
+		return Grant{}, ErrInvalid
+	}
+	evaluated, err := EvaluatePreview(PreviewInput{Actor: actor, Revision: state.Revision, Epoch: state.Epoch, Seal: seal, Effects: g.Action, RoundChoice: "pause", Rule: rule, ProposedRule: rule, Offering: f.Offering})
+	if err != nil || evaluated.Decision != "permit" {
+		return Grant{}, ErrReevaluate
+	}
+	var priorGrant, priorSeal string
+	err = tx.QueryRowContext(ctx, `SELECT grant_id,seal FROM pol_grant_uses WHERE operation_id=$1`, operationID).Scan(&priorGrant, &priorSeal)
+	if err == nil {
+		if priorGrant != grantID || priorSeal != seal {
+			return Grant{}, ErrOperationReused
+		}
+		if err = tx.Commit(); err != nil {
+			return Grant{}, err
+		}
+		return g, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return Grant{}, err
+	}
+	var addCount, addBytes int64
+	for _, m := range f.Members {
+		var oldBytes int64
+		err = tx.QueryRowContext(ctx, `SELECT member_bytes FROM pol_grant_members WHERE grant_id=$1 AND member_id=$2`, grantID, m.ID).Scan(&oldBytes)
+		if err == nil {
+			if oldBytes != m.Bytes {
+				return Grant{}, ErrReevaluate
+			}
+			continue
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return Grant{}, err
+		}
+		if addBytes > math.MaxInt64-m.Bytes {
+			return Grant{}, ErrInvalid
+		}
+		addCount++
+		addBytes += m.Bytes
+	}
+	if addCount > g.MaxCount-g.UsedCount || addBytes > g.MaxBytes-g.UsedBytes {
+		return Grant{}, ErrReevaluate
+	}
+	for _, m := range f.Members {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO pol_grant_members VALUES($1,$2,$3) ON CONFLICT(grant_id,member_id) DO NOTHING`, grantID, m.ID, m.Bytes); err != nil {
+			return Grant{}, err
+		}
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO pol_grant_uses VALUES($1,$2,$3)`, operationID, grantID, seal); err != nil {
+		return Grant{}, err
+	}
+	g.UsedCount += addCount
+	g.UsedBytes += addBytes
+	if _, err = tx.ExecContext(ctx, `UPDATE pol_scoped_grants SET used_count=$1,used_bytes=$2 WHERE id=$3`, g.UsedCount, g.UsedBytes, grantID); err != nil {
+		return Grant{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return Grant{}, err
+	}
+	return g, nil
 }
