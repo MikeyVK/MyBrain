@@ -275,7 +275,7 @@ func (a *Authority) UseGrant(ctx context.Context, actor Actor, grantID, operatio
 	if err != nil {
 		return Grant{}, err
 	}
-	if g.Status != "active" || g.Target != actor.Endpoint || g.Epoch != state.Epoch || g.UsedCount < 0 || g.UsedBytes < 0 || g.UsedCount > g.MaxCount || g.UsedBytes > g.MaxBytes {
+	if g.Status != "active" || (g.Target != "all" && g.Target != actor.Endpoint) || g.Epoch != state.Epoch || g.UsedCount < 0 || g.UsedBytes < 0 || g.UsedCount > g.MaxCount || g.UsedBytes > g.MaxBytes {
 		return Grant{}, ErrUnauthorized
 	}
 	f, err := readFrozen(ctx, tx, seal)
@@ -362,7 +362,7 @@ func grantPreviewBasis(ctx context.Context, tx *sql.Tx, id, target, seal string,
 		return preview.Rule{}, 0, 0, err
 	}
 	limit := int64(^uint(0) >> 1)
-	if status != "active" || device != target || grantEpoch != epoch || root != rule.Root || action != rule.Action || maxCount < 0 || maxBytes < 0 || usedCount < 0 || usedBytes < 0 || usedCount > maxCount || usedBytes > maxBytes || maxCount > limit || maxBytes > limit || rule.Budget == nil {
+	if status != "active" || (device != "all" && device != target) || grantEpoch != epoch || root != rule.Root || action != rule.Action || maxCount < 0 || maxBytes < 0 || usedCount < 0 || usedBytes < 0 || usedCount > maxCount || usedBytes > maxBytes || maxCount > limit || maxBytes > limit || rule.Budget == nil {
 		return preview.Rule{}, 0, 0, ErrReevaluate
 	}
 	frozen, err := readFrozen(ctx, tx, seal)

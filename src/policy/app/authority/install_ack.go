@@ -36,11 +36,14 @@ func (a *Authority) acknowledgeVerified(ctx context.Context, actor Actor, id, re
 	if actor.Owner != state.Owner {
 		return ErrUnauthorized
 	}
-	var actual, status string
-	if err = tx.QueryRowContext(ctx, `SELECT revision,status FROM pol_authority_decisions WHERE operation_id=$1`, id).Scan(&actual, &status); err != nil {
+	if state.Revision != revision {
+		return ErrStale
+	}
+	var actual, status, target string
+	if err = tx.QueryRowContext(ctx, `SELECT revision,status,target_endpoint FROM pol_authority_decisions WHERE operation_id=$1`, id).Scan(&actual, &status, &target); err != nil {
 		return err
 	}
-	if actual != revision || status != "confirmed-pending" {
+	if actual != revision || status != "confirmed-pending" || target != actor.Endpoint {
 		return ErrInvalid
 	}
 	if _, err = tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS pol_installation_acks (device TEXT NOT NULL, decision_id TEXT NOT NULL, revision TEXT NOT NULL, schema_version TEXT NOT NULL, PRIMARY KEY(device,decision_id))`); err != nil {
