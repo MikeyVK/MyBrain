@@ -1,21 +1,24 @@
 // pgmcp:v1 id=go_source pv=1.0.0 pf=2D1MeTCnP-d2PrjB sf=HGdpMOxjoeOCQZLf
 
+// Package authority provides a transaction boundary for shared policy revisions.
 package authority
 
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 )
 
 var (
-	ErrNotImplemented  = errors.New("authority not implemented")
 	ErrUnauthorized    = errors.New("unauthorized")
 	ErrStale           = errors.New("stale basis or epoch")
 	ErrOperationReused = errors.New("operation identifier reused")
+	ErrReevaluate      = errors.New("preview must be reevaluated")
+	ErrInvalid         = errors.New("invalid authority request")
 )
 
-// Actor carries identity authenticated by the application boundary.
+// Actor is the owner and endpoint identity authenticated by the application boundary.
 type Actor struct{ Owner, Endpoint string }
 type ConfirmRequest struct {
 	Actor                                                                                 Actor
@@ -34,20 +37,220 @@ type Snapshot struct {
 	Owner, ActiveEndpoint, Revision string
 	Epoch                           int64
 }
-type Authority struct{ db *sql.DB }
 
-func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string) (*Authority, error) {
-	return nil, ErrNotImplemented
+// PreviewVerifier must read trusted preview inputs and validate fingerprint and effects through the supplied transaction.
+type PreviewVerifier func(context.Context, *sql.Tx, ConfirmRequest) error
+type Authority struct {
+	db     *sql.DB
+	verify PreviewVerifier
 }
+
+func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, verify PreviewVerifier) (*Authority, error) {
+	if db == nil || verify == nil || owner == "" || endpoint == "" || revision == "" {
+		return nil, ErrInvalid
+	}
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	for _, query := range []string{
+		`CREATE TABLE IF NOT EXISTS pol_authority_state (singleton INTEGER PRIMARY KEY CHECK (singleton=1), owner_id TEXT NOT NULL, active_endpoint TEXT NOT NULL, revision TEXT NOT NULL, epoch BIGINT NOT NULL CHECK (epoch>0))`,
+		`CREATE TABLE IF NOT EXISTS pol_authority_operations (operation_id TEXT PRIMARY KEY, kind TEXT NOT NULL, intent TEXT NOT NULL, outcome TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS pol_authority_decisions (operation_id TEXT PRIMARY KEY, basis_revision TEXT NOT NULL, revision TEXT NOT NULL, offering_seal TEXT NOT NULL, preview_fingerprint TEXT NOT NULL, effects TEXT NOT NULL, status TEXT NOT NULL)`,
+	} {
+		if _, err = tx.ExecContext(ctx, query); err != nil {
+			return nil, err
+		}
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_state(singleton,owner_id,active_endpoint,revision,epoch) VALUES(1,$1,$2,$3,1) ON CONFLICT(singleton) DO NOTHING`, owner, endpoint, revision); err != nil {
+		return nil, err
+	}
+	var storedOwner string
+	if err = tx.QueryRowContext(ctx, `SELECT owner_id FROM pol_authority_state WHERE singleton=1`).Scan(&storedOwner); err != nil {
+		return nil, err
+	}
+	if storedOwner != owner {
+		return nil, ErrUnauthorized
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &Authority{db: db, verify: verify}, nil
+}
+
+func lockedState(ctx context.Context, tx *sql.Tx) (Snapshot, error) {
+	var s Snapshot
+	err := tx.QueryRowContext(ctx, `SELECT owner_id,active_endpoint,revision,epoch FROM pol_authority_state WHERE singleton=1 FOR UPDATE`).Scan(&s.Owner, &s.ActiveEndpoint, &s.Revision, &s.Epoch)
+	return s, err
+}
+func encoded(value any) (string, error) { b, err := json.Marshal(value); return string(b), err }
+func lookup(ctx context.Context, tx *sql.Tx, id, kind, intent string) (string, bool, error) {
+	var k, i, out string
+	err := tx.QueryRowContext(ctx, `SELECT kind,intent,outcome FROM pol_authority_operations WHERE operation_id=$1`, id).Scan(&k, &i, &out)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	if k != kind || i != intent {
+		return "", false, ErrOperationReused
+	}
+	return out, true, nil
+}
+func store(ctx context.Context, tx *sql.Tx, id, kind, intent string, out any) error {
+	value, err := encoded(out)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_operations(operation_id,kind,intent,outcome) VALUES($1,$2,$3,$4)`, id, kind, intent, value)
+	return err
+}
+func begin(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
+	return db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
+}
+
 func (a *Authority) Snapshot(ctx context.Context, actor Actor) (Snapshot, error) {
-	return Snapshot{}, ErrNotImplemented
+	var s Snapshot
+	err := a.db.QueryRowContext(ctx, `SELECT owner_id,active_endpoint,revision,epoch FROM pol_authority_state WHERE singleton=1`).Scan(&s.Owner, &s.ActiveEndpoint, &s.Revision, &s.Epoch)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if actor.Owner == "" || actor.Owner != s.Owner || actor.Endpoint == "" {
+		return Snapshot{}, ErrUnauthorized
+	}
+	return s, nil
 }
+
 func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (Decision, error) {
-	return Decision{}, ErrNotImplemented
+	if req.OperationID == "" || req.ExpectedRevision == "" || req.NewRevision == "" || req.OfferingSeal == "" || req.PreviewFingerprint == "" || req.Effects == "" || req.ExpectedEpoch < 1 || !req.OwnerConfirmed || req.Actor.Endpoint == "" {
+		return Decision{}, ErrInvalid
+	}
+	intent, err := encoded(req)
+	if err != nil {
+		return Decision{}, err
+	}
+	tx, err := begin(ctx, a.db)
+	if err != nil {
+		return Decision{}, err
+	}
+	defer tx.Rollback()
+	state, err := lockedState(ctx, tx)
+	if err != nil {
+		return Decision{}, err
+	}
+	if req.Actor.Owner == "" || req.Actor.Owner != state.Owner {
+		return Decision{}, ErrUnauthorized
+	}
+	out, found, err := lookup(ctx, tx, req.OperationID, "confirm", intent)
+	if err != nil {
+		return Decision{}, err
+	}
+	if found {
+		var d Decision
+		if err = json.Unmarshal([]byte(out), &d); err != nil {
+			return Decision{}, err
+		}
+		return d, nil
+	}
+	if req.Actor.Endpoint != state.ActiveEndpoint {
+		return Decision{}, ErrUnauthorized
+	}
+	if req.ExpectedRevision != state.Revision || req.ExpectedEpoch != state.Epoch {
+		return Decision{}, ErrStale
+	}
+	if err = a.verify(ctx, tx, req); err != nil {
+		return Decision{}, err
+	}
+	d := Decision{OperationID: req.OperationID, BasisRevision: state.Revision, Revision: req.NewRevision, OfferingSeal: req.OfferingSeal, PreviewFingerprint: req.PreviewFingerprint, Effects: req.Effects, Status: "confirmed-pending"}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_decisions(operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status) VALUES($1,$2,$3,$4,$5,$6,$7)`, d.OperationID, d.BasisRevision, d.Revision, d.OfferingSeal, d.PreviewFingerprint, d.Effects, d.Status); err != nil {
+		return Decision{}, err
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE pol_authority_state SET revision=$1 WHERE singleton=1 AND revision=$2 AND epoch=$3 AND active_endpoint=$4`, req.NewRevision, req.ExpectedRevision, req.ExpectedEpoch, req.Actor.Endpoint)
+	if err != nil {
+		return Decision{}, err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return Decision{}, err
+	}
+	if count != 1 {
+		return Decision{}, ErrStale
+	}
+	if err = store(ctx, tx, req.OperationID, "confirm", intent, d); err != nil {
+		return Decision{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return Decision{}, err
+	}
+	return d, nil
 }
+
 func (a *Authority) Takeover(ctx context.Context, req TakeoverRequest) (Snapshot, error) {
-	return Snapshot{}, ErrNotImplemented
+	if req.OperationID == "" || req.Actor.Endpoint == "" || req.TargetEndpoint == "" || req.Actor.Endpoint != req.TargetEndpoint || req.ExpectedEpoch < 1 || !req.OwnerConfirmed {
+		return Snapshot{}, ErrInvalid
+	}
+	intent, err := encoded(req)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	tx, err := begin(ctx, a.db)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	defer tx.Rollback()
+	state, err := lockedState(ctx, tx)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if req.Actor.Owner == "" || req.Actor.Owner != state.Owner {
+		return Snapshot{}, ErrUnauthorized
+	}
+	out, found, err := lookup(ctx, tx, req.OperationID, "takeover", intent)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if found {
+		var s Snapshot
+		if err = json.Unmarshal([]byte(out), &s); err != nil {
+			return Snapshot{}, err
+		}
+		return s, nil
+	}
+	if req.ExpectedEpoch != state.Epoch {
+		return Snapshot{}, ErrStale
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE pol_authority_state SET active_endpoint=$1,epoch=epoch+1 WHERE singleton=1 AND epoch=$2`, req.TargetEndpoint, req.ExpectedEpoch)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if count != 1 {
+		return Snapshot{}, ErrStale
+	}
+	state.ActiveEndpoint = req.TargetEndpoint
+	state.Epoch++
+	if err = store(ctx, tx, req.OperationID, "takeover", intent, state); err != nil {
+		return Snapshot{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return Snapshot{}, err
+	}
+	return state, nil
 }
+
 func (a *Authority) Decision(ctx context.Context, actor Actor, id string) (Decision, error) {
-	return Decision{}, ErrNotImplemented
+	if id == "" {
+		return Decision{}, ErrInvalid
+	}
+	if _, err := a.Snapshot(ctx, actor); err != nil {
+		return Decision{}, err
+	}
+	var d Decision
+	err := a.db.QueryRowContext(ctx, `SELECT operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status FROM pol_authority_decisions WHERE operation_id=$1`, id).Scan(&d.OperationID, &d.BasisRevision, &d.Revision, &d.OfferingSeal, &d.PreviewFingerprint, &d.Effects, &d.Status)
+	return d, err
 }

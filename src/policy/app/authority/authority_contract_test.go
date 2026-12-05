@@ -28,7 +28,13 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 		t.Fatal("database open failed")
 	}
 	defer db.Close()
-	a, err := authority.Open(ctx, db, "owner", "A", "R1")
+	verify := func(_ context.Context, tx *sql.Tx, req authority.ConfirmRequest) error {
+		if tx == nil || req.OfferingSeal != "sealed-12" || req.Effects != "metadata-index" || (req.PreviewFingerprint != "fp-r1" && req.PreviewFingerprint != "fp-r2") {
+			return authority.ErrReevaluate
+		}
+		return nil
+	}
+	a, err := authority.Open(ctx, db, "owner", "A", "R1", verify)
 	if err != nil {
 		t.Fatalf("authority initialization failed: %v", err)
 	}
@@ -53,9 +59,10 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 		}
 		return result
 	}
-	r1 := call(preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true})
-	r2 := call(preview.Rule{Root: "root", Action: "metadata-index", Groups: []preview.GroupRule{{Origin: "R2-allow", Allowed: true}, {Origin: "R2-hold", Allowed: false}}})
-	if r1["decision"] != "permit" || r2["decision"] != "require-owner" {
+	budget := &preview.Budget{Known: true, MaxCount: 1, MaxBytes: 12, RemainingCount: 1, RemainingBytes: 12}
+	r1 := call(preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: budget})
+	r2 := call(preview.Rule{Root: "root", Action: "metadata-index", Budget: budget, Groups: []preview.GroupRule{{Origin: "R2-allow", Allowed: true}, {Origin: "R2-hold", Allowed: false}}})
+	if r1["decision"] != "permit" || r1["origin"] != "R1" || r2["decision"] != "require-owner" || r1["count"] != float64(1) || r1["bytes"] != float64(12) || r2["count"] != float64(1) || r2["bytes"] != float64(12) {
 		t.Fatalf("unexpected public previews: %v %v", r1, r2)
 	}
 	after, err := a.Snapshot(ctx, actorA)
@@ -63,6 +70,22 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 		t.Fatal("preview changed durable authority state")
 	}
 	first := authority.ConfirmRequest{Actor: actorA, OperationID: "op-1", ExpectedRevision: "R1", NewRevision: "R1-confirmed", ExpectedEpoch: 1, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r1", Effects: "metadata-index", OwnerConfirmed: true}
+	invalid := first
+	invalid.OperationID = "invalid-preview"
+	invalid.PreviewFingerprint = "wrong"
+	if _, err = a.Confirm(ctx, invalid); !errors.Is(err, authority.ErrReevaluate) {
+		t.Fatalf("invalid preview accepted: %v", err)
+	}
+	unchanged, err := a.Snapshot(ctx, actorA)
+	if err != nil || unchanged != before {
+		t.Fatal("failed preview verification changed authority state")
+	}
+	unauthorized := first
+	unauthorized.OperationID = "wrong-owner"
+	unauthorized.Actor.Owner = "other"
+	if _, err = a.Confirm(ctx, unauthorized); !errors.Is(err, authority.ErrUnauthorized) {
+		t.Fatalf("wrong owner accepted: %v", err)
+	}
 	d1, err := a.Confirm(ctx, first)
 	if err != nil {
 		t.Fatal(err)
@@ -93,6 +116,13 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 	stale.ExpectedEpoch = 1
 	if _, err = a.Confirm(ctx, stale); !errors.Is(err, authority.ErrStale) {
 		t.Fatalf("stale epoch accepted: %v", err)
+	}
+	staleBase := former
+	staleBase.Actor = actorB
+	staleBase.OperationID = "stale-base"
+	staleBase.ExpectedRevision = "R1"
+	if _, err = a.Confirm(ctx, staleBase); !errors.Is(err, authority.ErrStale) {
+		t.Fatalf("stale base accepted: %v", err)
 	}
 	second := former
 	second.Actor = actorB
