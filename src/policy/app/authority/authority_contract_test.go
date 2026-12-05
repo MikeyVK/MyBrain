@@ -17,6 +17,8 @@ import (
 	"testing"
 )
 
+type principalKey struct{}
+
 func TestAuthorityCASAndHistory(t *testing.T) {
 	ctx := context.Background()
 	dsn := os.Getenv("MYBRAIN_TEST_PG_DSN")
@@ -28,19 +30,36 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 		t.Fatal("database open failed")
 	}
 	defer db.Close()
-	verify := func(_ context.Context, tx *sql.Tx, req authority.ConfirmRequest) error {
+	if _, err = db.ExecContext(ctx, `CREATE TABLE policy_preview_probe (value INTEGER)`); err != nil {
+		t.Fatal("could not prepare transactional probe")
+	}
+	verify := func(ctx context.Context, tx *sql.Tx, req authority.ConfirmRequest) error {
+		if req.PreviewFingerprint == "wrong" {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO policy_preview_probe VALUES(1)`); err != nil {
+				return err
+			}
+			return authority.ErrReevaluate
+		}
 		if tx == nil || req.OfferingSeal != "sealed-12" || req.Effects != "metadata-index" || (req.PreviewFingerprint != "fp-r1" && req.PreviewFingerprint != "fp-r2") {
 			return authority.ErrReevaluate
 		}
 		return nil
 	}
-	a, err := authority.Open(ctx, db, "owner", "A", "R1", verify)
+	authenticate := func(ctx context.Context, actor authority.Actor) error {
+		if ctx.Value(principalKey{}) != actor {
+			return authority.ErrUnauthorized
+		}
+		return nil
+	}
+	a, err := authority.Open(ctx, db, "owner", "A", "R1", verify, authenticate)
 	if err != nil {
 		t.Fatalf("authority initialization failed: %v", err)
 	}
 	actorA := authority.Actor{Owner: "owner", Endpoint: "A"}
 	actorB := authority.Actor{Owner: "owner", Endpoint: "B"}
-	before, err := a.Snapshot(ctx, actorA)
+	ctxA := context.WithValue(ctx, principalKey{}, actorA)
+	ctxB := context.WithValue(ctx, principalKey{}, actorB)
+	before, err := a.Snapshot(ctxA, actorA)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,10 +81,14 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 	budget := &preview.Budget{Known: true, MaxCount: 1, MaxBytes: 12, RemainingCount: 1, RemainingBytes: 12}
 	r1 := call(preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: budget})
 	r2 := call(preview.Rule{Root: "root", Action: "metadata-index", Budget: budget, Groups: []preview.GroupRule{{Origin: "R2-allow", Allowed: true}, {Origin: "R2-hold", Allowed: false}}})
+	origins, ok := r2["origins"].([]any)
+	if !ok || len(origins) != 2 || origins[0] != "R2-allow" || origins[1] != "R2-hold" {
+		t.Fatalf("missing R2 origins: %v", r2)
+	}
 	if r1["decision"] != "permit" || r1["origin"] != "R1" || r2["decision"] != "require-owner" || r1["count"] != float64(1) || r1["bytes"] != float64(12) || r2["count"] != float64(1) || r2["bytes"] != float64(12) {
 		t.Fatalf("unexpected public previews: %v %v", r1, r2)
 	}
-	after, err := a.Snapshot(ctx, actorA)
+	after, err := a.Snapshot(ctxA, actorA)
 	if err != nil || before != after {
 		t.Fatal("preview changed durable authority state")
 	}
@@ -73,65 +96,72 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 	invalid := first
 	invalid.OperationID = "invalid-preview"
 	invalid.PreviewFingerprint = "wrong"
-	if _, err = a.Confirm(ctx, invalid); !errors.Is(err, authority.ErrReevaluate) {
+	if _, err = a.Confirm(ctxA, invalid); !errors.Is(err, authority.ErrReevaluate) {
 		t.Fatalf("invalid preview accepted: %v", err)
 	}
-	unchanged, err := a.Snapshot(ctx, actorA)
+	var probeCount int
+	if err = db.QueryRowContext(ctx, `SELECT count(*) FROM policy_preview_probe`).Scan(&probeCount); err != nil || probeCount != 0 {
+		t.Fatal("rejected preview failed to roll back transactional writes")
+	}
+	unchanged, err := a.Snapshot(ctxA, actorA)
 	if err != nil || unchanged != before {
 		t.Fatal("failed preview verification changed authority state")
 	}
 	unauthorized := first
 	unauthorized.OperationID = "wrong-owner"
 	unauthorized.Actor.Owner = "other"
-	if _, err = a.Confirm(ctx, unauthorized); !errors.Is(err, authority.ErrUnauthorized) {
+	if _, err = a.Confirm(ctxA, unauthorized); !errors.Is(err, authority.ErrUnauthorized) {
 		t.Fatalf("wrong owner accepted: %v", err)
 	}
-	d1, err := a.Confirm(ctx, first)
+	if _, err = a.Confirm(ctxB, first); !errors.Is(err, authority.ErrUnauthorized) {
+		t.Fatalf("forged endpoint identity accepted: %v", err)
+	}
+	d1, err := a.Confirm(ctxA, first)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if d1.BasisRevision != "R1" || d1.OfferingSeal != "sealed-12" || d1.Status != "confirmed-pending" {
 		t.Fatalf("incorrect initial decision: %+v", d1)
 	}
-	latest, err := a.Takeover(ctx, authority.TakeoverRequest{Actor: actorB, OperationID: "takeover-1", TargetEndpoint: "B", ExpectedEpoch: 1, OwnerConfirmed: true})
+	latest, err := a.Takeover(ctxB, authority.TakeoverRequest{Actor: actorB, OperationID: "takeover-1", TargetEndpoint: "B", ExpectedEpoch: 1, OwnerConfirmed: true})
 	if err != nil || latest.Epoch != 2 || latest.ActiveEndpoint != "B" {
 		t.Fatalf("takeover failed: %+v %v", latest, err)
 	}
-	retry, err := a.Confirm(ctx, first)
+	retry, err := a.Confirm(ctxA, first)
 	if err != nil || retry != d1 {
 		t.Fatal("identical accepted retry changed after takeover")
 	}
 	changed := first
 	changed.Effects = "different"
-	if _, err = a.Confirm(ctx, changed); !errors.Is(err, authority.ErrOperationReused) {
+	if _, err = a.Confirm(ctxA, changed); !errors.Is(err, authority.ErrOperationReused) {
 		t.Fatalf("changed retry accepted: %v", err)
 	}
 	former := authority.ConfirmRequest{Actor: actorA, OperationID: "former", ExpectedRevision: latest.Revision, NewRevision: "R2", ExpectedEpoch: latest.Epoch, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r2", Effects: "metadata-index", OwnerConfirmed: true}
-	if _, err = a.Confirm(ctx, former); !errors.Is(err, authority.ErrUnauthorized) {
+	if _, err = a.Confirm(ctxA, former); !errors.Is(err, authority.ErrUnauthorized) {
 		t.Fatalf("former administrator accepted: %v", err)
 	}
 	stale := former
 	stale.Actor = actorB
 	stale.OperationID = "stale"
 	stale.ExpectedEpoch = 1
-	if _, err = a.Confirm(ctx, stale); !errors.Is(err, authority.ErrStale) {
+	if _, err = a.Confirm(ctxB, stale); !errors.Is(err, authority.ErrStale) {
 		t.Fatalf("stale epoch accepted: %v", err)
 	}
 	staleBase := former
 	staleBase.Actor = actorB
 	staleBase.OperationID = "stale-base"
 	staleBase.ExpectedRevision = "R1"
-	if _, err = a.Confirm(ctx, staleBase); !errors.Is(err, authority.ErrStale) {
+	if _, err = a.Confirm(ctxB, staleBase); !errors.Is(err, authority.ErrStale) {
 		t.Fatalf("stale base accepted: %v", err)
 	}
 	second := former
 	second.Actor = actorB
 	second.OperationID = "op-2"
-	d2, err := a.Confirm(ctx, second)
+	d2, err := a.Confirm(ctxB, second)
 	if err != nil || d2.Revision != "R2" {
 		t.Fatalf("new current decision failed: %+v %v", d2, err)
 	}
-	historical, err := a.Decision(ctx, actorA, "op-1")
+	historical, err := a.Decision(ctxA, actorA, "op-1")
 	if err != nil || historical != d1 || historical.BasisRevision != "R1" {
 		t.Fatalf("historical basis was not retained: %+v %v", historical, err)
 	}

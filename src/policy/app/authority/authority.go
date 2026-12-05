@@ -40,13 +40,17 @@ type Snapshot struct {
 
 // PreviewVerifier must read trusted preview inputs and validate fingerprint and effects through the supplied transaction.
 type PreviewVerifier func(context.Context, *sql.Tx, ConfirmRequest) error
+
+// Authenticator verifies that the request context authenticates the claimed owner and endpoint.
+type Authenticator func(context.Context, Actor) error
 type Authority struct {
-	db     *sql.DB
-	verify PreviewVerifier
+	db           *sql.DB
+	verify       PreviewVerifier
+	authenticate Authenticator
 }
 
-func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, verify PreviewVerifier) (*Authority, error) {
-	if db == nil || verify == nil || owner == "" || endpoint == "" || revision == "" {
+func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, verify PreviewVerifier, authenticate Authenticator) (*Authority, error) {
+	if db == nil || verify == nil || authenticate == nil || owner == "" || endpoint == "" || revision == "" {
 		return nil, ErrInvalid
 	}
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
@@ -76,7 +80,7 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ver
 	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
-	return &Authority{db: db, verify: verify}, nil
+	return &Authority{db: db, verify: verify, authenticate: authenticate}, nil
 }
 
 func lockedState(ctx context.Context, tx *sql.Tx) (Snapshot, error) {
@@ -112,6 +116,9 @@ func begin(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 }
 
 func (a *Authority) Snapshot(ctx context.Context, actor Actor) (Snapshot, error) {
+	if err := a.authenticate(ctx, actor); err != nil {
+		return Snapshot{}, ErrUnauthorized
+	}
 	var s Snapshot
 	err := a.db.QueryRowContext(ctx, `SELECT owner_id,active_endpoint,revision,epoch FROM pol_authority_state WHERE singleton=1`).Scan(&s.Owner, &s.ActiveEndpoint, &s.Revision, &s.Epoch)
 	if err != nil {
@@ -124,6 +131,9 @@ func (a *Authority) Snapshot(ctx context.Context, actor Actor) (Snapshot, error)
 }
 
 func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (Decision, error) {
+	if err := a.authenticate(ctx, req.Actor); err != nil {
+		return Decision{}, ErrUnauthorized
+	}
 	if req.OperationID == "" || req.ExpectedRevision == "" || req.NewRevision == "" || req.OfferingSeal == "" || req.PreviewFingerprint == "" || req.Effects == "" || req.ExpectedEpoch < 1 || !req.OwnerConfirmed || req.Actor.Endpoint == "" {
 		return Decision{}, ErrInvalid
 	}
@@ -188,6 +198,9 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (Decision, 
 }
 
 func (a *Authority) Takeover(ctx context.Context, req TakeoverRequest) (Snapshot, error) {
+	if err := a.authenticate(ctx, req.Actor); err != nil {
+		return Snapshot{}, ErrUnauthorized
+	}
 	if req.OperationID == "" || req.Actor.Endpoint == "" || req.TargetEndpoint == "" || req.Actor.Endpoint != req.TargetEndpoint || req.ExpectedEpoch < 1 || !req.OwnerConfirmed {
 		return Snapshot{}, ErrInvalid
 	}
