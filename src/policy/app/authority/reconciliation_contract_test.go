@@ -40,7 +40,7 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	}
 	budget := &preview.Budget{Known: true, MaxCount: 1, MaxBytes: 12, RemainingCount: 1, RemainingBytes: 12}
 	initial := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: budget}
-	chosen := preview.Rule{Root: "root", Action: "metadata-index", Origin: "B-choice", Allowed: false, Budget: budget}
+	chosen := preview.Rule{Root: "root", Action: "metadata-index", Origin: "B-choice", Allowed: true, Budget: budget}
 	offer := preview.Offering{Root: "root", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-01-01T00:00:00Z", Pages: []preview.Page{{Count: 1, Bytes: 12}}}
 	seal, err := authority.OfferingSeal(offer)
 	if err != nil {
@@ -87,6 +87,17 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if err = a.Put(ctx, draft); err != nil {
 		t.Fatal(err)
 	}
+	localAll := endpoint.Entry{OperationID: "offline-all-A", OriginDevice: "A", Disclosure: "shared", Reach: "all", Root: "root", BaseRevision: "R1", BaseEpoch: 1, RoundChoice: "frozen", FrozenMembers: []string{"m1"}, Kind: "local-confirmed", Rule: chosen}
+	if err = a.Put(ctx, localAll); err != nil {
+		t.Fatal(err)
+	}
+	if err = b.AcceptShared(ctx, localAll); err != nil {
+		t.Fatal(err)
+	}
+	beforeShared, err := b.Get(ctx, localAll.OperationID)
+	if err != nil || endpoint.Applies(beforeShared, "B") {
+		t.Fatal("offline all choice applied on B before NAS confirmation")
+	}
 	if err = dbA.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -99,12 +110,12 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if err != nil || takeover.Epoch != 2 {
 		t.Fatal("takeover failed")
 	}
-	input := authority.PreviewInput{Actor: actorB, Revision: "R1", Epoch: 2, Seal: seal, Effects: "metadata-index", RoundChoice: "frozen", Rule: initial, ProposedRule: chosen, Offering: offer}
+	input := authority.PreviewInput{Actor: actorB, Revision: "R1", Epoch: 2, Seal: seal, Effects: "metadata-index", RoundChoice: "frozen", TargetEndpoint: "B", Rule: initial, ProposedRule: chosen, Offering: offer}
 	result, err := authority.EvaluatePreview(input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := authority.ConfirmRequest{Actor: actorB, OperationID: "decision-B", ExpectedRevision: "R1", NewRevision: "R2", ExpectedEpoch: 2, OfferingSeal: seal, PreviewFingerprint: result.Fingerprint, Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "frozen", NewRule: chosen}
+	req := authority.ConfirmRequest{Actor: actorB, OperationID: "decision-B", ExpectedRevision: "R1", NewRevision: "R2", ExpectedEpoch: 2, OfferingSeal: seal, PreviewFingerprint: result.Fingerprint, Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "frozen", TargetEndpoint: "B", NewRule: chosen}
 	decision, err := service.Confirm(ctxB, req)
 	if err != nil || decision.Status != "confirmed-pending" {
 		t.Fatal("confirmation failed")
@@ -146,8 +157,8 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if saved, err := a.Get(ctx, "draft-A"); err != nil || saved.Rule.Origin != "R1" || saved.RoundChoice != "frozen" {
 		t.Fatal("original draft lost")
 	}
-	if queued, err := a.Outbox(ctx); err != nil || len(queued) != 0 {
-		t.Fatal("unconfirmed draft dispatched")
+	if queued, err := a.Outbox(ctx); err != nil || len(queued) != 1 || queued[0].OperationID != "offline-all-A" {
+		t.Fatal("unconfirmed draft dispatched or confirmed choice missing")
 	}
 	if _, _, err := b.Effective(ctx); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatal("rule installed before explicit installation")
@@ -158,27 +169,18 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if _, err = b.Acknowledgment(ctx, decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatal("spurious B acknowledgment")
 	}
-	verifier := func(ctx context.Context, device, id, revision string, rule preview.Rule) error {
-		if device != "B" {
-			return endpoint.ErrInvalid
-		}
-		snapshot, err := service.Snapshot(ctxB, actorB)
-		if err != nil || snapshot.Revision != revision {
-			return endpoint.ErrInvalid
-		}
-		d, err := service.Decision(ctxB, actorB, id)
-		if err != nil || d.Revision != revision {
-			return endpoint.ErrInvalid
-		}
-		r, err := service.Rule(ctxB, actorB, revision)
-		if err != nil || !reflect.DeepEqual(r, rule) {
-			return endpoint.ErrInvalid
-		}
-		return nil
+	product, err := service.Compose(ctxB, actorB, []authority.EndpointBinding{{Device: "A", DB: dbA, Bootstrap: boot("A")}, {Device: "B", DB: dbB, Bootstrap: boot("B")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ = product.Endpoint("A")
+	b, _ = product.Endpoint("B")
+	if err = b.Install(ctxB, decision.OperationID, "R-old", chosen); !errors.Is(err, authority.ErrStale) {
+		t.Fatal("old version accepted for installation")
 	}
 	bad := chosen
 	bad.Origin = "tampered"
-	if err = b.Install(ctx, decision.OperationID, decision.Revision, bad, verifier); err == nil {
+	if err = b.Install(ctxB, decision.OperationID, decision.Revision, bad); err == nil {
 		t.Fatal("invalid install accepted")
 	}
 	if _, err = b.Acknowledgment(ctx, decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
@@ -190,7 +192,7 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if _, err = dbB.ExecContext(ctx, `CREATE TRIGGER reject_install BEFORE INSERT ON endpoint_entries WHEN NEW.operation_id='installed:current' BEGIN SELECT RAISE(FAIL,'synthetic install failure'); END`); err != nil {
 		t.Fatal(err)
 	}
-	if err = b.Install(ctx, decision.OperationID, decision.Revision, chosen, verifier); err == nil {
+	if err = b.Install(ctxB, decision.OperationID, decision.Revision, chosen); err == nil {
 		t.Fatal("partial SQLite failure accepted")
 	}
 	if _, err = b.Acknowledgment(ctx, decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
@@ -202,26 +204,16 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if _, err = dbB.ExecContext(ctx, `DROP TRIGGER reject_install`); err != nil {
 		t.Fatal(err)
 	}
-	if err = a.Install(ctx, decision.OperationID, decision.Revision, chosen, verifier); !errors.Is(err, endpoint.ErrInvalid) {
+	if err = product.Install(ctxA, actorA, decision.OperationID); !errors.Is(err, authority.ErrUnauthorized) {
 		t.Fatal("wrong device installed scoped revision")
 	}
 	if _, err = service.Acknowledgment(ctxA, actorA, "B", decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatal("NAS has spurious acknowledgment")
 	}
-	verifyAck := func(ctx context.Context, actor authority.Actor, id, rev string) error {
-		if actor.Endpoint != "B" {
-			return authority.ErrUnauthorized
-		}
-		got, err := b.Acknowledgment(ctx, id)
-		if err != nil || got != rev {
-			return authority.ErrInvalid
-		}
-		return nil
-	}
-	if err = service.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision, verifyAck); err == nil {
+	if err = product.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision); err == nil {
 		t.Fatal("NAS accepted missing receipt")
 	}
-	if err = b.Install(ctx, decision.OperationID, decision.Revision, chosen, verifier); err != nil {
+	if err = product.Install(ctxB, actorB, decision.OperationID); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := b.Acknowledgment(ctx, decision.OperationID); err != nil || got != "R2" {
@@ -230,16 +222,16 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if _, err = a.Acknowledgment(ctx, decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatal("B install acknowledged A")
 	}
-	if err = service.Acknowledge(ctxA, actorB, decision.OperationID, decision.Revision, verifyAck); !errors.Is(err, authority.ErrUnauthorized) {
+	if err = product.Acknowledge(ctxA, actorB, decision.OperationID, decision.Revision); !errors.Is(err, authority.ErrUnauthorized) {
 		t.Fatal("forged acknowledgment accepted")
 	}
-	if err = service.Acknowledge(ctxB, actorB, decision.OperationID, "wrong-revision", verifyAck); err == nil {
+	if err = product.Acknowledge(ctxB, actorB, decision.OperationID, "wrong-revision"); err == nil {
 		t.Fatal("mismatched receipt accepted")
 	}
-	if err = service.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision, verifyAck); err != nil {
+	if err = product.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision); err != nil {
 		t.Fatal(err)
 	}
-	if err = service.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision, verifyAck); err != nil {
+	if err = product.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision); err != nil {
 		t.Fatal("identical receipt retry failed")
 	}
 	ack, err := service.Acknowledgment(ctxA, actorA, "B", decision.OperationID)
@@ -259,8 +251,12 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 		t.Fatal("acknowledgment not durable")
 	}
 	revision, installed, err := b.Effective(ctx)
-	if err != nil || revision != "R2" || !reflect.DeepEqual(installed, chosen) {
+	if err != nil || revision != "R2" || !installed.Allowed || !reflect.DeepEqual(installed, chosen) {
 		t.Fatal("effective installed rule not durable")
+	}
+	storedShared, err := b.Get(ctx, localAll.OperationID)
+	if err != nil || endpoint.Applies(storedShared, "B") {
+		t.Fatal("offline record widened after installation")
 	}
 	previousBoot := b.Bootstrap()
 	if _, err = dbB.ExecContext(ctx, `UPDATE endpoint_meta SET version=99`); err != nil {
@@ -295,7 +291,7 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 }
 
 func TestReconciliationIndependentScopes(t *testing.T) {
-	a := endpoint.Entry{OperationID: "independent-A", OriginDevice: "A", Disclosure: "shared", Reach: "device-only", Root: "root-A", BaseRevision: "R1", BaseEpoch: 1, RoundChoice: "pause", Kind: "local-confirmed", Rule: preview.Rule{Root: "root-A", Action: "metadata-index", Origin: "A", Pending: &preview.Footprints{Known: true, BudgetDisjoint: true, Effects: []string{"effect-A"}, Writes: []string{"write-A"}, Targets: []string{"target-A"}}}}
+	a := endpoint.Entry{OperationID: "independent-A", OriginDevice: "A", Disclosure: "private", Reach: "device-only", Root: "root-A", BaseRevision: "R1", BaseEpoch: 1, RoundChoice: "pause", Kind: "installed", Rule: preview.Rule{Root: "root-A", Action: "metadata-index", Origin: "A", Pending: &preview.Footprints{Known: true, BudgetDisjoint: true, Effects: []string{"effect-A"}, Writes: []string{"write-A"}, Targets: []string{"target-A"}}}}
 	b := a
 	b.OperationID = "independent-B"
 	b.OriginDevice = "B"

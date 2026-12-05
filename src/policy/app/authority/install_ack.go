@@ -12,18 +12,13 @@ import (
 // InstallationAck is a device's authenticated assertion of its durable installation.
 type InstallationAck struct{ Device, DecisionID, Revision string }
 
-// Acknowledge verifies the authenticated endpoint and its receipt before the NAS
-// stores the per-device acknowledgment independently of the policy decision.
-// verify is a trusted composition port, not an untrusted request parameter.
-func (a *Authority) Acknowledge(ctx context.Context, actor Actor, id, revision string, verify func(context.Context, Actor, string, string) error) (resultErr error) {
+// acknowledgeVerified persists a receipt already checked by the fixed product composition.
+func (a *Authority) acknowledgeVerified(ctx context.Context, actor Actor, id, revision string) (resultErr error) {
 	defer func() { resultErr = classifyConflict(resultErr) }()
-	if id == "" || revision == "" || actor.Endpoint == "" || verify == nil {
+	if id == "" || revision == "" || actor.Endpoint == "" {
 		return ErrInvalid
 	}
 	if _, err := a.Snapshot(ctx, actor); err != nil {
-		return err
-	}
-	if err := verify(ctx, actor, id, revision); err != nil {
 		return err
 	}
 	tx, err := begin(ctx, a.db)

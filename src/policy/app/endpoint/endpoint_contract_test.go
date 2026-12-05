@@ -209,7 +209,7 @@ func TestEndpointReloadSubprocess(t *testing.T) {
 	}
 }
 
-func TestInstallationRejectsCallerChosenVerifier(t *testing.T) {
+func TestInstallationRequiresManagedComposition(t *testing.T) {
 	ctx := context.Background()
 	dir := os.Getenv("MYBRAIN_TEST_SQLITE_DIR")
 	if dir == "" {
@@ -226,7 +226,7 @@ func TestInstallationRejectsCallerChosenVerifier(t *testing.T) {
 		t.Fatal(err)
 	}
 	rule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "forged", Allowed: true}
-	if err = d.Install(ctx, "unconfirmed", "R-fake", rule, func(context.Context, string, string, string, preview.Rule) error { return nil }); err == nil {
-		t.Fatal("caller forged installation verifier")
+	if err = d.Install(ctx, "unconfirmed", "R-fake", rule); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("unmanaged endpoint accepted installation")
 	}
 }

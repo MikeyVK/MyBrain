@@ -25,9 +25,10 @@ type Entry struct {
 	Rule                                                                                preview.Rule
 }
 type Driver struct {
-	db        *sql.DB
-	device    string
-	bootstrap contracts.AgentBoot
+	db            *sql.DB
+	device        string
+	bootstrap     contracts.AgentBoot
+	verifyInstall func(context.Context, string, string, string, preview.Rule) error
 }
 
 func Open(ctx context.Context, db *sql.DB, device string, raw []byte) (*Driver, error) {
@@ -76,6 +77,20 @@ func Open(ctx context.Context, db *sql.DB, device string, raw []byte) (*Driver, 
 	}
 	return &Driver{db: db, device: device, bootstrap: boot}, nil
 }
+
+// OpenManaged binds the verifier at composition time; installation requests cannot choose it.
+func OpenManaged(ctx context.Context, db *sql.DB, device string, raw []byte, verify func(context.Context, string, string, string, preview.Rule) error) (*Driver, error) {
+	if verify == nil {
+		return nil, ErrInvalid
+	}
+	d, err := Open(ctx, db, device, raw)
+	if err != nil {
+		return nil, err
+	}
+	d.verifyInstall = verify
+	return d, nil
+}
+func (d *Driver) Device() string                 { return d.device }
 func (d *Driver) Bootstrap() contracts.AgentBoot { return d.bootstrap }
 func valid(e Entry) bool {
 	if e.OperationID == "" || e.OriginDevice == "" || e.Root == "" || e.BaseRevision == "" || e.BaseEpoch < 1 || e.Rule.Root != e.Root || e.Rule.Action != "metadata-index" {
@@ -223,7 +238,7 @@ func Applies(e Entry, device string) bool {
 // Reconcile reports only a candidate independence; the composition must still
 // revalidate the evidence and current authority before dispatch.
 func Reconcile(local, remote Entry) string {
-	if !valid(local) || !valid(remote) || local.Root == remote.Root || local.Kind != "local-confirmed" || remote.Kind != "local-confirmed" {
+	if !valid(local) || !valid(remote) || local.Root == remote.Root || local.Kind != "installed" || remote.Kind != "installed" {
 		return "hold"
 	}
 	a, b := local.Rule.Pending, remote.Rule.Pending
@@ -257,11 +272,11 @@ func Reconcile(local, remote Entry) string {
 // Install relies on the composition's trusted verifier to authenticate a current
 // confirmed decision and its exact rule. The effective rule and receipt change
 // atomically; neither operation confirms a decision at the authority.
-func (d *Driver) Install(ctx context.Context, id, revision string, rule preview.Rule, verify func(context.Context, string, string, string, preview.Rule) error) error {
-	if id == "" || id == "current" || revision == "" || verify == nil || rule.Root == "" || rule.Action != "metadata-index" {
+func (d *Driver) Install(ctx context.Context, id, revision string, rule preview.Rule) error {
+	if id == "" || id == "current" || revision == "" || d.verifyInstall == nil || rule.Root == "" || rule.Action != "metadata-index" {
 		return ErrInvalid
 	}
-	if err := verify(ctx, d.device, id, revision, rule); err != nil {
+	if err := d.verifyInstall(ctx, d.device, id, revision, rule); err != nil {
 		return err
 	}
 	receipt := Entry{OperationID: "installed:" + id, OriginDevice: d.device, Disclosure: "private", Reach: "device-only", Root: rule.Root, BaseRevision: revision, BaseEpoch: 1, RoundChoice: "pause", Kind: "installed", Rule: rule}
