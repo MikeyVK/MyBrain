@@ -56,7 +56,7 @@ func (a *Authority) Preview(ctx context.Context, actor Actor, r PublicPreviewReq
 	if err = tx.QueryRowContext(ctx, `SELECT schema_version FROM pol_preview_offerings WHERE seal=$1`, r.Seal).Scan(&offerVersion); err != nil {
 		return PublicPreview{}, err
 	}
-	if offerVersion != "FrozenOffering/1" && offerVersion != "PolicyObservation/1" {
+	if offerVersion != "FrozenOffering/1" && offerVersion != "PolicyObservation/1" && offerVersion != "Offering/1" {
 		return PublicPreview{}, ErrReevaluate
 	}
 	if offerVersion == "FrozenOffering/1" {
@@ -73,6 +73,9 @@ func (a *Authority) Preview(ctx context.Context, actor Actor, r PublicPreviewReq
 			return PublicPreview{}, err
 		}
 		return PublicPreview{Decision: "hold"}, nil
+	}
+	if offerVersion == "Offering/1" && offer.Sealed && offer.Complete {
+		return PublicPreview{}, ErrReevaluate
 	}
 	if rule.Action != r.Action {
 		if err = tx.Commit(); err != nil {
@@ -94,7 +97,7 @@ func (a *Authority) Preview(ctx context.Context, actor Actor, r PublicPreviewReq
 	if err = tx.Commit(); err != nil {
 		return PublicPreview{}, err
 	}
-	if offerVersion == "PolicyObservation/1" {
+	if offerVersion == "PolicyObservation/1" || offerVersion == "Offering/1" {
 		result.Decision = "hold"
 		result.Fingerprint = ""
 	}

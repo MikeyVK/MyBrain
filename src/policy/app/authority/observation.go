@@ -20,7 +20,7 @@ func ObservationRef(o preview.Offering) (string, error) {
 	if err != nil || len(raw) > 65536 {
 		return "", ErrInvalid
 	}
-	sum := sha256.Sum256(raw)
+	sum := sha256.Sum256(append([]byte("PolicyObservation/1\x00"), raw...))
 	return hex.EncodeToString(sum[:]), nil
 }
 
