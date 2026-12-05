@@ -216,3 +216,12 @@ func Applies(e Entry, device string) bool {
 	return e.Disclosure == "shared"
 }
 func Reconcile(local, remote Entry) string { return "hold" }
+
+func (d *Driver) Install(ctx context.Context, id, revision string, rule preview.Rule, verify func(context.Context, string, string, preview.Rule) error) error {
+	return ErrNotImplemented
+}
+func (d *Driver) Acknowledgment(ctx context.Context, id string) (string, error) {
+	return "", ErrNotImplemented
+}
+
+var ErrNotImplemented = errors.New("installation not implemented")
