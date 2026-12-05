@@ -68,7 +68,7 @@ func TestFrozenMembersAndSharedBudget(t *testing.T) {
 	if err != nil || s2 != second {
 		t.Fatal("second offering registration")
 	}
-	req := authority.GrantRequest{Actor: actor, ID: "grant", Root: "root", Action: "metadata-index", Target: "A", Epoch: 1, MaxCount: 2, MaxBytes: 12, OwnerConfirmed: true}
+	req := authority.GrantRequest{Actor: actor, ID: "grant", Root: "root", Action: "metadata-index", Target: "all", Epoch: 1, MaxCount: 2, MaxBytes: 12, OwnerConfirmed: true}
 	g, err := a.CreateGrant(authenticated, req)
 	if err != nil || g.Status != "active" {
 		t.Fatal("grant creation")
@@ -84,7 +84,9 @@ func TestFrozenMembersAndSharedBudget(t *testing.T) {
 	if _, err = a.UseGrant(authenticated, actor, "grant", "use-1", s2); !errors.Is(err, authority.ErrOperationReused) {
 		t.Fatal("changed retry accepted")
 	}
-	g, err = a.UseGrant(authenticated, actor, "grant", "use-2", s2)
+	actorB := authority.Actor{Owner: "owner", Endpoint: "B"}
+	ctxB := context.WithValue(ctx, principalKey{}, actorB)
+	g, err = a.UseGrant(ctxB, actorB, "grant", "use-2", s2)
 	if err != nil || g.UsedCount != 2 || g.UsedBytes != 12 {
 		t.Fatal("second offering budget")
 	}
