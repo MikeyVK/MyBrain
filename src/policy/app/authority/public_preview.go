@@ -11,8 +11,8 @@ import (
 )
 
 type PublicPreviewRequest struct {
-	Root, Action, TargetEndpoint, Seal, RoundChoice string
-	ProposedRule                                    preview.Rule
+	Root, Action, TargetEndpoint, Seal, RoundChoice, GrantID string
+	ProposedRule                                             preview.Rule
 }
 type PublicPreview struct {
 	Decision, Origin string
@@ -53,7 +53,14 @@ func (a *Authority) Preview(ctx context.Context, actor Actor, r PublicPreviewReq
 	if rule.Root != r.Root || rule.Action != r.Action || offer.Root != r.Root {
 		return PublicPreview{}, ErrInvalid
 	}
-	result, err := EvaluatePreview(PreviewInput{Actor: actor, Revision: revision, Epoch: epoch, Seal: r.Seal, Effects: r.Action, RoundChoice: r.RoundChoice, TargetEndpoint: r.TargetEndpoint, Rule: rule, ProposedRule: r.ProposedRule, Offering: offer})
+	var ledgerCount, ledgerBytes int64
+	if r.GrantID != "" {
+		rule, ledgerCount, ledgerBytes, err = grantPreviewBasis(ctx, tx, r.GrantID, r.TargetEndpoint, r.Seal, epoch, rule)
+		if err != nil {
+			return PublicPreview{}, err
+		}
+	}
+	result, err := EvaluatePreview(PreviewInput{Actor: actor, Revision: revision, Epoch: epoch, Seal: r.Seal, Effects: r.Action, RoundChoice: r.RoundChoice, TargetEndpoint: r.TargetEndpoint, GrantID: r.GrantID, LedgerCount: ledgerCount, LedgerBytes: ledgerBytes, Rule: rule, ProposedRule: r.ProposedRule, Offering: offer})
 	if err != nil {
 		return PublicPreview{}, err
 	}

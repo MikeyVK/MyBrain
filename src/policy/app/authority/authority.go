@@ -24,12 +24,12 @@ var (
 // Actor is the owner and endpoint identity authenticated by the application boundary.
 type Actor struct{ Owner, Endpoint string }
 type ConfirmRequest struct {
-	Actor                                                                                                 Actor
-	OperationID, ExpectedRevision, NewRevision, OfferingSeal, PreviewFingerprint, Effects, TargetEndpoint string
-	ExpectedEpoch                                                                                         int64
-	OwnerConfirmed                                                                                        bool
-	NewRule                                                                                               preview.Rule
-	RoundChoice                                                                                           string
+	Actor                                                                                                          Actor
+	OperationID, ExpectedRevision, NewRevision, OfferingSeal, PreviewFingerprint, Effects, TargetEndpoint, GrantID string
+	ExpectedEpoch                                                                                                  int64
+	OwnerConfirmed                                                                                                 bool
+	NewRule                                                                                                        preview.Rule
+	RoundChoice                                                                                                    string
 }
 type TakeoverRequest struct {
 	Actor                       Actor

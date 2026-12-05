@@ -106,6 +106,13 @@ func (p *Product) Acknowledge(ctx context.Context, actor Actor, id, revision str
 	if !ok {
 		return ErrUnauthorized
 	}
+	snapshot, err := p.authority.Snapshot(ctx, actor)
+	if err != nil {
+		return err
+	}
+	if snapshot.Revision != revision {
+		return ErrStale
+	}
 	decision, err := p.authority.Decision(ctx, actor, id)
 	if err != nil {
 		return err

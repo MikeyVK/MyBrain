@@ -275,7 +275,7 @@ func (a *Authority) UseGrant(ctx context.Context, actor Actor, grantID, operatio
 	if err != nil {
 		return Grant{}, err
 	}
-	if g.Status != "active" || g.Target != actor.Endpoint || g.Epoch != state.Epoch {
+	if g.Status != "active" || g.Target != actor.Endpoint || g.Epoch != state.Epoch || g.UsedCount < 0 || g.UsedBytes < 0 || g.UsedCount > g.MaxCount || g.UsedBytes > g.MaxBytes {
 		return Grant{}, ErrUnauthorized
 	}
 	f, err := readFrozen(ctx, tx, seal)
@@ -350,4 +350,55 @@ func (a *Authority) UseGrant(ctx context.Context, actor Actor, grantID, operatio
 		return Grant{}, err
 	}
 	return g, nil
+}
+
+// grantPreviewBasis loads the current committed ledger in the preview transaction.
+// Previously reserved members count toward this offering without a second charge.
+func grantPreviewBasis(ctx context.Context, tx *sql.Tx, id, target, seal string, epoch int64, rule preview.Rule) (preview.Rule, int64, int64, error) {
+	var root, action, device, status string
+	var grantEpoch, maxCount, maxBytes, usedCount, usedBytes int64
+	err := tx.QueryRowContext(ctx, `SELECT root,action,target,status,epoch,max_count,max_bytes,used_count,used_bytes FROM pol_scoped_grants WHERE id=$1`, id).Scan(&root, &action, &device, &status, &grantEpoch, &maxCount, &maxBytes, &usedCount, &usedBytes)
+	if err != nil {
+		return preview.Rule{}, 0, 0, err
+	}
+	limit := int64(^uint(0) >> 1)
+	if status != "active" || device != target || grantEpoch != epoch || root != rule.Root || action != rule.Action || maxCount < 0 || maxBytes < 0 || usedCount < 0 || usedBytes < 0 || usedCount > maxCount || usedBytes > maxBytes || maxCount > limit || maxBytes > limit || rule.Budget == nil {
+		return preview.Rule{}, 0, 0, ErrReevaluate
+	}
+	frozen, err := readFrozen(ctx, tx, seal)
+	if err != nil {
+		return preview.Rule{}, 0, 0, err
+	}
+	var matchedCount, matchedBytes int64
+	for _, m := range frozen.Members {
+		var n int64
+		err = tx.QueryRowContext(ctx, `SELECT member_bytes FROM pol_grant_members WHERE grant_id=$1 AND member_id=$2`, id, m.ID).Scan(&n)
+		if err == nil {
+			if n != m.Bytes {
+				return preview.Rule{}, 0, 0, ErrReevaluate
+			}
+			matchedCount++
+			matchedBytes += n
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return preview.Rule{}, 0, 0, err
+		}
+	}
+	budget := *rule.Budget
+	countLeft := maxCount - usedCount + matchedCount
+	bytesLeft := maxBytes - usedBytes + matchedBytes
+	if countLeft > maxCount || bytesLeft > maxBytes {
+		return preview.Rule{}, 0, 0, ErrReevaluate
+	}
+	min := func(a, b int) int {
+		if a < b {
+			return a
+		}
+		return b
+	}
+	budget.MaxCount = min(budget.MaxCount, int(maxCount))
+	budget.MaxBytes = min(budget.MaxBytes, int(maxBytes))
+	budget.RemainingCount = min(budget.RemainingCount, int(countLeft))
+	budget.RemainingBytes = min(budget.RemainingBytes, int(bytesLeft))
+	rule.Budget = &budget
+	return rule, usedCount, usedBytes, nil
 }

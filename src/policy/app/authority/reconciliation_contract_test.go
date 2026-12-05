@@ -284,6 +284,18 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if err != nil || restoredAck.Revision != "R2" {
 		t.Fatal("NAS acknowledgment did not survive authority reopen")
 	}
+	newInput := authority.PreviewInput{Actor: actorB, Revision: "R2", Epoch: 2, Seal: seal, Effects: "metadata-index", RoundChoice: "frozen", TargetEndpoint: "B", Rule: chosen, ProposedRule: chosen, Offering: offer}
+	newPreview, err := authority.EvaluatePreview(newInput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := authority.ConfirmRequest{Actor: actorB, OperationID: "newer-decision", ExpectedRevision: "R2", NewRevision: "R3", ExpectedEpoch: 2, OfferingSeal: seal, PreviewFingerprint: newPreview.Fingerprint, Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "frozen", TargetEndpoint: "B", NewRule: chosen}
+	if _, err = service.Confirm(ctxB, next); err != nil {
+		t.Fatal(err)
+	}
+	if err = product.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision); !errors.Is(err, authority.ErrStale) {
+		t.Fatal("stale receipt accepted for current installation")
+	}
 	history, err := service.Decision(ctxB, actorB, decision.OperationID)
 	if err != nil || history.BasisRevision != "R1" || history.OfferingSeal != seal {
 		t.Fatal("historical basis lost")
