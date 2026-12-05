@@ -18,6 +18,7 @@ var (
 	ErrOperationReused = errors.New("operation identifier reused")
 	ErrReevaluate      = errors.New("preview must be reevaluated")
 	ErrInvalid         = errors.New("invalid authority request")
+	ErrSchemaVersion   = errors.New("unsupported authority schema version")
 )
 
 // Actor is the owner and endpoint identity authenticated by the application boundary.
@@ -62,7 +63,22 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ini
 		return nil, err
 	}
 	defer tx.Rollback()
+	var stateExists, schemaExists, operationsExist, decisionsExist, rulesExist, offeringsExist bool
+	if err = tx.QueryRowContext(ctx, `SELECT to_regclass('pol_authority_state') IS NOT NULL, to_regclass('pol_authority_schema') IS NOT NULL, to_regclass('pol_authority_operations') IS NOT NULL, to_regclass('pol_authority_decisions') IS NOT NULL, to_regclass('pol_preview_rules') IS NOT NULL, to_regclass('pol_preview_offerings') IS NOT NULL`).Scan(&stateExists, &schemaExists, &operationsExist, &decisionsExist, &rulesExist, &offeringsExist); err != nil {
+		return nil, err
+	}
+	if stateExists {
+		if !schemaExists || !operationsExist || !decisionsExist || !rulesExist || !offeringsExist {
+			return nil, ErrSchemaVersion
+		}
+		if err = ensureSchema(ctx, tx); err != nil {
+			return nil, err
+		}
+	} else if schemaExists || operationsExist || decisionsExist || rulesExist || offeringsExist {
+		return nil, ErrSchemaVersion
+	}
 	for _, query := range []string{
+		`CREATE TABLE IF NOT EXISTS pol_authority_schema (singleton INTEGER PRIMARY KEY CHECK (singleton=1), version INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_authority_state (singleton INTEGER PRIMARY KEY CHECK (singleton=1), owner_id TEXT NOT NULL, active_endpoint TEXT NOT NULL, revision TEXT NOT NULL, epoch BIGINT NOT NULL CHECK (epoch>0))`,
 		`CREATE TABLE IF NOT EXISTS pol_authority_operations (operation_id TEXT PRIMARY KEY, kind TEXT NOT NULL, intent TEXT NOT NULL, outcome TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_preview_rules (revision TEXT PRIMARY KEY, schema_version TEXT NOT NULL, rule_json TEXT NOT NULL)`,
@@ -70,6 +86,11 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ini
 		`CREATE TABLE IF NOT EXISTS pol_authority_decisions (operation_id TEXT PRIMARY KEY, basis_revision TEXT NOT NULL, revision TEXT NOT NULL, offering_seal TEXT NOT NULL, preview_fingerprint TEXT NOT NULL, effects TEXT NOT NULL, status TEXT NOT NULL, round_choice TEXT NOT NULL)`,
 	} {
 		if _, err = tx.ExecContext(ctx, query); err != nil {
+			return nil, err
+		}
+	}
+	if !stateExists {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_schema(singleton,version) VALUES(1,1)`); err != nil {
 			return nil, err
 		}
 	}
@@ -104,6 +125,25 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ini
 		return nil, err
 	}
 	return &Authority{db: db, verify: verify, authenticate: authenticate}, nil
+}
+
+type schemaReader interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func ensureSchema(ctx context.Context, reader schemaReader) error {
+	var version int
+	err := reader.QueryRowContext(ctx, `SELECT version FROM pol_authority_schema WHERE singleton=1`).Scan(&version)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrSchemaVersion
+	}
+	if err != nil {
+		return err
+	}
+	if version != 1 {
+		return ErrSchemaVersion
+	}
+	return nil
 }
 
 func lockedState(ctx context.Context, tx *sql.Tx) (Snapshot, error) {
@@ -157,6 +197,9 @@ func (a *Authority) Snapshot(ctx context.Context, actor Actor) (Snapshot, error)
 	if err := a.authenticate(ctx, actor); err != nil {
 		return Snapshot{}, ErrUnauthorized
 	}
+	if err := ensureSchema(ctx, a.db); err != nil {
+		return Snapshot{}, err
+	}
 	var s Snapshot
 	err := a.db.QueryRowContext(ctx, `SELECT owner_id,active_endpoint,revision,epoch FROM pol_authority_state WHERE singleton=1`).Scan(&s.Owner, &s.ActiveEndpoint, &s.Revision, &s.Epoch)
 	if err != nil {
@@ -185,6 +228,9 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (_ Decision
 		return Decision{}, err
 	}
 	defer tx.Rollback()
+	if err = ensureSchema(ctx, tx); err != nil {
+		return Decision{}, err
+	}
 	state, err := lockedState(ctx, tx)
 	if err != nil {
 		return Decision{}, err
@@ -271,6 +317,9 @@ func (a *Authority) Takeover(ctx context.Context, req TakeoverRequest) (_ Snapsh
 		return Snapshot{}, err
 	}
 	defer tx.Rollback()
+	if err = ensureSchema(ctx, tx); err != nil {
+		return Snapshot{}, err
+	}
 	state, err := lockedState(ctx, tx)
 	if err != nil {
 		return Snapshot{}, err
