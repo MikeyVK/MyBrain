@@ -89,7 +89,7 @@ func TestPreviewDoesNotDiscloseForeignOffering(t *testing.T) {
 	if foreign["decision"] != "hold" {
 		t.Fatalf("foreign decision: %v", foreign)
 	}
-	for _, key := range []string{"count", "bytes", "complete", "origin"} {
+	for _, key := range []string{"count", "bytes", "complete", "origin", "origins", "fresh", "observed_at"} {
 		if _, ok := foreign[key]; ok {
 			t.Errorf("foreign response disclosed %s: %v", key, foreign)
 		}
@@ -98,7 +98,7 @@ func TestPreviewDoesNotDiscloseForeignOffering(t *testing.T) {
 	if mismatch["decision"] != "hold" {
 		t.Fatalf("mismatched decision: %v", mismatch)
 	}
-	for _, key := range []string{"count", "bytes", "complete", "origin"} {
+	for _, key := range []string{"count", "bytes", "complete", "origin", "origins", "fresh", "observed_at"} {
 		if _, ok := mismatch[key]; ok {
 			t.Errorf("mismatched inventory disclosed %s: %v", key, mismatch)
 		}
@@ -153,6 +153,9 @@ func TestWholeOfferingAndRuleProvenance(t *testing.T) {
 	exception := groups
 	exception.Exception = &preview.GroupRule{Origin: "device-a", Allowed: true}
 	want(call(exception, offer), "permit", "device-a")
+	denied := groups
+	denied.Exception = &preview.GroupRule{Origin: "device-a", Allowed: false}
+	want(call(denied, offer), "hold", "device-a")
 	overflow := offer
 	overflow.Pages = []preview.Page{{Count: 1, Bytes: 6}, {Count: 1, Bytes: 7}}
 	overflow.Bytes = 13

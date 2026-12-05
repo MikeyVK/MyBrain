@@ -89,7 +89,7 @@ func Handler(rule Rule, offering Offering) http.Handler {
 			decision, origin := chooseRule(rule)
 			out.Decision = decision
 			out.Origin = origin
-			if decision == "permit" {
+			if origin != "" {
 				out.Origins = ruleOrigins(rule)
 			}
 		}
@@ -100,14 +100,20 @@ func Handler(rule Rule, offering Offering) http.Handler {
 
 func chooseRule(rule Rule) (string, string) {
 	if rule.Exception != nil {
-		if rule.Exception.Origin == "" || !rule.Exception.Allowed {
+		if rule.Exception.Origin == "" {
 			return "hold", ""
+		}
+		if !rule.Exception.Allowed {
+			return "hold", rule.Exception.Origin
 		}
 		return "permit", rule.Exception.Origin
 	}
 	if len(rule.Groups) == 0 {
-		if !rule.Allowed || rule.Origin == "" {
+		if rule.Origin == "" {
 			return "hold", ""
+		}
+		if !rule.Allowed {
+			return "hold", rule.Origin
 		}
 		return "permit", rule.Origin
 	}
@@ -127,7 +133,7 @@ func chooseRule(rule Rule) (string, string) {
 		}
 	}
 	if !selected.Allowed {
-		return "hold", ""
+		return "hold", selected.Origin
 	}
 	return "permit", selected.Origin
 }
