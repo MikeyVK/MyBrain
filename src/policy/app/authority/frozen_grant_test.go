@@ -1,0 +1,122 @@
+// pgmcp:v1 id=go_source pv=1.0.0 pf=2D1MeTCnP-d2PrjB sf=HGdpMOxjoeOCQZLf
+
+// pgmcp:v1 id=go_source pv=1.0.0 pf=2D1MeTCnP-d2PrjB sf=HGdpMOxjoeOCQZLf
+package authority_test
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/mikeyvk/mybrain/policy/app/authority"
+	"github.com/mikeyvk/mybrain/policy/go/preview"
+	"os"
+	"strconv"
+	"testing"
+	"time"
+)
+
+func TestFrozenMembersAndSharedBudget(t *testing.T) {
+	ctx := context.Background()
+	o := preview.Offering{Root: "root", Sealed: true, Complete: true, Count: 1, Bytes: 6, Fresh: true, ObservedAt: "2026-01-01T00:00:00Z", Pages: []preview.Page{{Count: 1, Bytes: 6}}}
+	one := authority.FrozenOffering{Offering: o, Members: []authority.FrozenMember{{ID: "member-1", Bytes: 6}}}
+	two := authority.FrozenOffering{Offering: o, Members: []authority.FrozenMember{{ID: "member-2", Bytes: 6}}}
+	first, err := authority.FrozenSeal(one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := authority.FrozenSeal(two)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == second {
+		t.Fatal("seal ignored equal-sized member substitution")
+	}
+	db, err := sql.Open("pgx", os.Getenv("MYBRAIN_TEST_PG_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	schema := "grant_" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	if _, err = db.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	defer db.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
+	if _, err = db.ExecContext(ctx, "SET search_path TO "+schema); err != nil {
+		t.Fatal(err)
+	}
+	actor := authority.Actor{Owner: "owner", Endpoint: "A"}
+	authenticated := context.WithValue(ctx, principalKey{}, actor)
+	auth := func(ctx context.Context, a authority.Actor) error {
+		if ctx.Value(principalKey{}) != a {
+			return authority.ErrUnauthorized
+		}
+		return nil
+	}
+	verify := func(context.Context, *sql.Tx, authority.ConfirmRequest) error { return nil }
+	rule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true}
+	a, err := authority.Open(ctx, db, "owner", "A", "R1", rule, verify, auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s1, err := a.RegisterFrozen(authenticated, actor, one)
+	if err != nil || s1 != first {
+		t.Fatal("first offering registration")
+	}
+	s2, err := a.RegisterFrozen(authenticated, actor, two)
+	if err != nil || s2 != second {
+		t.Fatal("second offering registration")
+	}
+	req := authority.GrantRequest{Actor: actor, ID: "grant", Root: "root", Action: "metadata-index", Target: "A", Epoch: 1, MaxCount: 2, MaxBytes: 12, OwnerConfirmed: true}
+	g, err := a.CreateGrant(authenticated, req)
+	if err != nil || g.Status != "active" {
+		t.Fatal("grant creation")
+	}
+	g, err = a.UseGrant(authenticated, actor, "grant", "use-1", s1)
+	if err != nil || g.UsedCount != 1 || g.UsedBytes != 6 {
+		t.Fatal("first offering budget")
+	}
+	g, err = a.UseGrant(authenticated, actor, "grant", "use-1", s1)
+	if err != nil || g.UsedCount != 1 || g.UsedBytes != 6 {
+		t.Fatal("retry charged twice")
+	}
+	if _, err = a.UseGrant(authenticated, actor, "grant", "use-1", s2); !errors.Is(err, authority.ErrOperationReused) {
+		t.Fatal("changed retry accepted")
+	}
+	g, err = a.UseGrant(authenticated, actor, "grant", "use-2", s2)
+	if err != nil || g.UsedCount != 2 || g.UsedBytes != 12 {
+		t.Fatal("second offering budget")
+	}
+	g, err = a.UseGrant(authenticated, actor, "grant", "use-3", s1)
+	if err != nil || g.UsedCount != 2 || g.UsedBytes != 12 {
+		t.Fatal("existing member charged twice")
+	}
+	three := one
+	three.Members = []authority.FrozenMember{{ID: "member-3", Bytes: 6}}
+	s3, err := a.RegisterFrozen(authenticated, actor, three)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.UseGrant(authenticated, actor, "grant", "over-budget", s3); !errors.Is(err, authority.ErrReevaluate) {
+		t.Fatal("cumulative limit exceeded")
+	}
+	if err = a.SetGrantStatus(authenticated, actor, "grant", "paused", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.UseGrant(authenticated, actor, "grant", "paused-use", s1); err == nil {
+		t.Fatal("paused grant applied")
+	}
+	if err = a.SetGrantStatus(authenticated, actor, "grant", "active", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.SetGrantStatus(authenticated, actor, "grant", "revoked", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.UseGrant(authenticated, actor, "grant", "revoked-use", s1); err == nil {
+		t.Fatal("revoked grant applied")
+	}
+	if err = a.SetGrantStatus(authenticated, actor, "grant", "active", 1); err == nil {
+		t.Fatal("revoked grant resumed")
+	}
+}
