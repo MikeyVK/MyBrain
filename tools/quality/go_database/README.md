@@ -123,6 +123,20 @@ replace github.com/mikeyvk/mybrain/policy/go => ../go
 replace github.com/mikeyvk/mybrain/contracts/go => ../../../tmp/issue28-public-checkout/src/contracts/go
 ```
 
+## Fresh checkout of the pinned contract source
+
+The composition's second local replacement expects the public contract checkout at `tmp/issue28-public-checkout`. From a fresh MyBrain checkout, create that directory only when it is absent and fetch the exact public commit:
+
+```powershell
+New-Item -ItemType Directory -Path tmp/issue28-public-checkout | Out-Null
+git -C tmp/issue28-public-checkout init
+git -C tmp/issue28-public-checkout fetch --no-tags --depth=1 https://github.com/MikeyVK/MyBrain.git aa252a5fb74b2c455e323fe5c3f99a17646e812c
+git -C tmp/issue28-public-checkout checkout --detach FETCH_HEAD
+git -C tmp/issue28-public-checkout rev-parse HEAD
+```
+
+Require the last output to be `aa252a5fb74b2c455e323fe5c3f99a17646e812c` and a clean checkout before use. This fetch was performed and the native startup and exact-reference contract tests passed from that fresh checkout. The checkout is ignored scratch, not a second tracked copy. The composition also needs the separately provisioned pinned Go executable and offline database-module cache; fetching REG-01 alone is not a complete application setup.
+
 ## Admission and observed preflight
 
 The proposed source and manifest are not installed as a trusted adapter. The local Go module lock was read and its sum hash matched the pin. A read-only cache inventory found 8,145 regular files; its local manifest identity is evidence for that observed source cache, not authorization to use a future copy. Direct synthetic preflight exercised the installed test/v1 request and response models, event classification, exact module requirements and replace, target boundary and cache/lock rejection. These were direct source-level probes, not native PGMCP admission or database behavior tests.
