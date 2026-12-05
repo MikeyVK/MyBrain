@@ -194,3 +194,58 @@ func TestPublicPreviewRechecksSharedLedger(t *testing.T) {
 		t.Fatal("changed ledger accepted without reevaluation")
 	}
 }
+
+func TestTargetedLegacyOfferingCannotConfirm(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("pgx", os.Getenv("MYBRAIN_TEST_PG_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	schema := "legacytarget_" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	if _, err = db.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	defer db.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
+	if _, err = db.ExecContext(ctx, "SET search_path TO "+schema); err != nil {
+		t.Fatal(err)
+	}
+	actor := authority.Actor{Owner: "owner", Endpoint: "A"}
+	authenticated := context.WithValue(ctx, principalKey{}, actor)
+	auth := func(ctx context.Context, a authority.Actor) error {
+		if ctx.Value(principalKey{}) != a {
+			return authority.ErrUnauthorized
+		}
+		return nil
+	}
+	rule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: &preview.Budget{Known: true, MaxCount: 1, MaxBytes: 12, RemainingCount: 1, RemainingBytes: 12}}
+	service, err := authority.Open(ctx, db, "owner", "A", "R1", rule, authority.NewPreviewVerifier(authority.SQLPreviewSource{}), auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer := preview.Offering{Root: "root", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-01-01T00:00:00Z", Pages: []preview.Page{{Count: 1, Bytes: 12}}}
+	seal, err := authority.OfferingSeal(offer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(offer)
+	if _, err = db.ExecContext(ctx, `INSERT INTO pol_preview_offerings VALUES($1,'Offering/1',$2)`, seal, string(raw)); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(authority.PublicPreviewRequest{Root: "root", Action: "metadata-index", TargetEndpoint: "B", Seal: seal, RoundChoice: "pause", ProposedRule: rule})
+	r := httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body)).WithContext(authenticated)
+	w := httptest.NewRecorder()
+	service.PreviewHandler(func(*http.Request) (authority.Actor, error) { return actor, nil }).ServeHTTP(w, r)
+	if w.Code == http.StatusOK {
+		t.Error("targeted public preview accepted legacy seal without members")
+	}
+	p, err := authority.EvaluatePreview(authority.PreviewInput{Actor: actor, Revision: "R1", Epoch: 1, Seal: seal, Effects: "metadata-index", RoundChoice: "pause", TargetEndpoint: "B", Rule: rule, ProposedRule: rule, Offering: offer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := authority.ConfirmRequest{Actor: actor, OperationID: "legacy-target", ExpectedRevision: "R1", NewRevision: "R2", ExpectedEpoch: 1, OfferingSeal: seal, PreviewFingerprint: p.Fingerprint, Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "pause", TargetEndpoint: "B", NewRule: rule}
+	if _, err = service.Confirm(authenticated, req); !errors.Is(err, authority.ErrReevaluate) {
+		t.Error("targeted confirmation accepted legacy seal without members")
+	}
+}
