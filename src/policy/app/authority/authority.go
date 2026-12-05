@@ -111,6 +111,17 @@ func store(ctx context.Context, tx *sql.Tx, id, kind, intent string, out any) er
 	_, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_operations(operation_id,kind,intent,outcome) VALUES($1,$2,$3,$4)`, id, kind, intent, value)
 	return err
 }
+
+type sqlStateError interface{ SQLState() string }
+
+func classifyConflict(err error) error {
+	var state sqlStateError
+	if errors.As(err, &state) && state.SQLState() == "40001" {
+		return ErrStale
+	}
+	return err
+}
+
 func begin(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 	return db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
 }
@@ -130,7 +141,8 @@ func (a *Authority) Snapshot(ctx context.Context, actor Actor) (Snapshot, error)
 	return s, nil
 }
 
-func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (Decision, error) {
+func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (_ Decision, resultErr error) {
+	defer func() { resultErr = classifyConflict(resultErr) }()
 	if err := a.authenticate(ctx, req.Actor); err != nil {
 		return Decision{}, ErrUnauthorized
 	}
@@ -197,7 +209,8 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (Decision, 
 	return d, nil
 }
 
-func (a *Authority) Takeover(ctx context.Context, req TakeoverRequest) (Snapshot, error) {
+func (a *Authority) Takeover(ctx context.Context, req TakeoverRequest) (_ Snapshot, resultErr error) {
+	defer func() { resultErr = classifyConflict(resultErr) }()
 	if err := a.authenticate(ctx, req.Actor); err != nil {
 		return Snapshot{}, ErrUnauthorized
 	}
