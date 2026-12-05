@@ -31,7 +31,7 @@ func TestPublicMetadataPreview(t *testing.T) {
 			}
 			req := httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body))
 			rec := httptest.NewRecorder()
-			preview.Handler(preview.Rule{Root: "root-a", Action: "metadata-index", Origin: "group-a", Allowed: true, Budget: validBudget()}, preview.Offering{Root: tc.root, Sealed: tc.sealed, Complete: tc.complete, Count: 1, Bytes: 12, Fresh: true}).ServeHTTP(rec, req)
+			preview.Handler(preview.Rule{Root: "root-a", Action: "metadata-index", Origin: "group-a", Allowed: true, Budget: validBudget()}, preview.Offering{Root: tc.root, Sealed: tc.sealed, Complete: tc.complete, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-12-05T00:00:00Z"}).ServeHTTP(rec, req)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d", rec.Code)
 			}
@@ -48,7 +48,7 @@ func TestPublicMetadataPreview(t *testing.T) {
 }
 
 func TestPreviewRejectsCallerRule(t *testing.T) {
-	h := preview.Handler(preview.Rule{Root: "root-a", Action: "metadata-index", Origin: "group-a", Allowed: true, Budget: validBudget()}, preview.Offering{Root: "root-a", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true})
+	h := preview.Handler(preview.Rule{Root: "root-a", Action: "metadata-index", Origin: "group-a", Allowed: true, Budget: validBudget()}, preview.Offering{Root: "root-a", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-12-05T00:00:00Z"})
 	body, err := json.Marshal(map[string]any{"root": "root-a", "action": "metadata-index", "rule_root": "root-a"})
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func TestPreviewRejectsCallerRule(t *testing.T) {
 
 func TestPreviewDoesNotDiscloseForeignOffering(t *testing.T) {
 	rule := preview.Rule{Root: "root-a", Action: "metadata-index", Origin: "group-a", Allowed: true, Budget: validBudget()}
-	offer := preview.Offering{Root: "root-a", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true}
+	offer := preview.Offering{Root: "root-a", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-12-05T00:00:00Z"}
 	handler := preview.Handler(rule, offer)
 	request := func(h http.Handler, root string) map[string]any {
 		t.Helper()
@@ -94,7 +94,7 @@ func TestPreviewDoesNotDiscloseForeignOffering(t *testing.T) {
 			t.Errorf("foreign response disclosed %s: %v", key, foreign)
 		}
 	}
-	mismatch := request(preview.Handler(rule, preview.Offering{Root: "root-b", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true}), "root-a")
+	mismatch := request(preview.Handler(rule, preview.Offering{Root: "root-b", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-12-05T00:00:00Z"}), "root-a")
 	if mismatch["decision"] != "hold" {
 		t.Fatalf("mismatched decision: %v", mismatch)
 	}
@@ -103,7 +103,7 @@ func TestPreviewDoesNotDiscloseForeignOffering(t *testing.T) {
 			t.Errorf("mismatched inventory disclosed %s: %v", key, mismatch)
 		}
 	}
-	incomplete := request(preview.Handler(rule, preview.Offering{Root: "root-a", Sealed: true, Complete: false, Count: 1, Bytes: 12, Fresh: true}), "root-a")
+	incomplete := request(preview.Handler(rule, preview.Offering{Root: "root-a", Sealed: true, Complete: false, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-12-05T00:00:00Z"}), "root-a")
 	if incomplete["decision"] != "hold" || incomplete["count"] != float64(1) || incomplete["bytes"] != float64(12) || incomplete["complete"] != false {
 		t.Errorf("in-scope incomplete: %v", incomplete)
 	}
@@ -111,7 +111,7 @@ func TestPreviewDoesNotDiscloseForeignOffering(t *testing.T) {
 
 func TestWholeOfferingAndRuleProvenance(t *testing.T) {
 	base := preview.Rule{Root: "root-a", Action: "metadata-index", Origin: "group-a", Allowed: true, Budget: &preview.Budget{Known: true, MaxCount: 2, MaxBytes: 12, RemainingCount: 2, RemainingBytes: 12}}
-	offer := preview.Offering{Root: "root-a", Sealed: true, Complete: true, Fresh: true, Count: 2, Bytes: 12, Pages: []preview.Page{{Count: 1, Bytes: 5}, {Count: 1, Bytes: 7}}}
+	offer := preview.Offering{Root: "root-a", Sealed: true, Complete: true, Fresh: true, Count: 2, Bytes: 12, ObservedAt: "2026-12-05T00:00:00Z", Pages: []preview.Page{{Count: 1, Bytes: 5}, {Count: 1, Bytes: 7}}}
 	call := func(rule preview.Rule, value preview.Offering) map[string]any {
 		t.Helper()
 		before, _ := json.Marshal([]any{rule, value})
@@ -139,6 +139,17 @@ func TestWholeOfferingAndRuleProvenance(t *testing.T) {
 	groups := base
 	groups.Groups = []preview.GroupRule{{Origin: "group-a", Allowed: true}, {Origin: "group-b", Allowed: false}}
 	want(call(groups, offer), "require-owner", "")
+	compatible := base
+	compatible.Groups = []preview.GroupRule{{Origin: "group-b", Allowed: true}, {Origin: "group-a", Allowed: true}}
+	got := call(compatible, offer)
+	want(got, "permit", "group-a")
+	origins, ok := got["origins"].([]any)
+	if !ok || len(origins) != 2 || origins[0] != "group-a" || origins[1] != "group-b" {
+		t.Fatalf("group origins: %v", got)
+	}
+	if got["observed_at"] != "2026-12-05T00:00:00Z" || got["fresh"] != true {
+		t.Fatalf("freshness: %v", got)
+	}
 	exception := groups
 	exception.Exception = &preview.GroupRule{Origin: "device-a", Allowed: true}
 	want(call(exception, offer), "permit", "device-a")
@@ -146,6 +157,9 @@ func TestWholeOfferingAndRuleProvenance(t *testing.T) {
 	overflow.Pages = []preview.Page{{Count: 1, Bytes: 6}, {Count: 1, Bytes: 7}}
 	overflow.Bytes = 13
 	want(call(base, overflow), "hold", "")
+	invalidTime := offer
+	invalidTime.ObservedAt = ""
+	want(call(base, invalidTime), "hold", "")
 	missing := offer
 	missing.Fresh = false
 	want(call(base, missing), "hold", "")

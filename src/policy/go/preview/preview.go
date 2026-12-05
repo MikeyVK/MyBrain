@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"sort"
+	"time"
 )
 
 type Rule struct {
@@ -35,6 +37,7 @@ type Offering struct {
 	Sealed, Complete bool
 	Count, Bytes     int
 	Fresh            bool
+	ObservedAt       string
 	Pages            []Page
 }
 type request struct {
@@ -42,11 +45,14 @@ type request struct {
 	Action string `json:"action"`
 }
 type result struct {
-	Decision string `json:"decision"`
-	Origin   string `json:"origin,omitempty"`
-	Count    *int   `json:"count,omitempty"`
-	Bytes    *int   `json:"bytes,omitempty"`
-	Complete *bool  `json:"complete,omitempty"`
+	Decision   string   `json:"decision"`
+	Origin     string   `json:"origin,omitempty"`
+	Origins    []string `json:"origins,omitempty"`
+	Count      *int     `json:"count,omitempty"`
+	Bytes      *int     `json:"bytes,omitempty"`
+	Complete   *bool    `json:"complete,omitempty"`
+	Fresh      *bool    `json:"fresh,omitempty"`
+	ObservedAt string   `json:"observed_at,omitempty"`
 }
 
 func Handler(rule Rule, offering Offering) http.Handler {
@@ -76,11 +82,16 @@ func Handler(rule Rule, offering Offering) http.Handler {
 			out.Count = &offering.Count
 			out.Bytes = &offering.Bytes
 			out.Complete = &offering.Complete
+			out.Fresh = &offering.Fresh
+			out.ObservedAt = offering.ObservedAt
 		}
-		if rule.Root != "" && req.Root == rule.Root && offering.Root == req.Root && rule.Action == "metadata-index" && req.Action == rule.Action && offering.Sealed && offering.Complete && offering.Fresh && offering.Count > 0 && offering.Bytes >= 0 && validPages(offering) && withinBudget(rule.Budget, offering) && independent(rule.Pending) {
+		if rule.Root != "" && req.Root == rule.Root && offering.Root == req.Root && rule.Action == "metadata-index" && req.Action == rule.Action && offering.Sealed && offering.Complete && offering.Fresh && validObservedAt(offering.ObservedAt) && offering.Count > 0 && offering.Bytes >= 0 && validPages(offering) && withinBudget(rule.Budget, offering) && independent(rule.Pending) {
 			decision, origin := chooseRule(rule)
 			out.Decision = decision
 			out.Origin = origin
+			if decision == "permit" {
+				out.Origins = ruleOrigins(rule)
+			}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(out)
@@ -160,4 +171,25 @@ func independent(p *Footprints) bool {
 		return false
 	}
 	return !intersects(p.Effects, p.OtherEffects) && !intersects(p.Targets, p.OtherTargets) && !intersects(p.Writes, p.OtherWrites) && !intersects(p.Writes, p.OtherReads) && !intersects(p.Reads, p.OtherWrites)
+}
+
+func validObservedAt(value string) bool { _, err := time.Parse(time.RFC3339, value); return err == nil }
+
+func ruleOrigins(rule Rule) []string {
+	if rule.Exception != nil {
+		return []string{rule.Exception.Origin}
+	}
+	if len(rule.Groups) == 0 {
+		return []string{rule.Origin}
+	}
+	origins := make([]string, 0, len(rule.Groups))
+	seen := make(map[string]bool)
+	for _, group := range rule.Groups {
+		if !seen[group.Origin] {
+			origins = append(origins, group.Origin)
+			seen[group.Origin] = true
+		}
+	}
+	sort.Strings(origins)
+	return origins
 }
