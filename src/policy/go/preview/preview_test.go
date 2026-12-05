@@ -21,11 +21,11 @@ func TestPublicMetadataPreview(t *testing.T) {
     }
     for _, tc := range cases {
         t.Run(tc.name, func(t *testing.T) {
-            body, err := json.Marshal(map[string]any{"root":tc.root, "action":"metadata-index", "sealed":tc.sealed, "complete":tc.complete, "count":1, "bytes":12})
+            body, err := json.Marshal(map[string]any{"root":tc.root, "action":"metadata-index"})
             if err != nil { t.Fatal(err) }
             req := httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body))
             rec := httptest.NewRecorder()
-            preview.Handler(preview.Rule{Root:"root-a", Action:"metadata-index", Origin:"group-a"}).ServeHTTP(rec, req)
+            preview.Handler(preview.Rule{Root:"root-a", Action:"metadata-index", Origin:"group-a"}, preview.Offering{Root:tc.root, Sealed:tc.sealed, Complete:tc.complete, Count:1, Bytes:12}).ServeHTTP(rec, req)
             if rec.Code != http.StatusOK { t.Fatalf("status = %d", rec.Code) }
             var got map[string]string
             if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil { t.Fatal(err) }

@@ -6,7 +6,9 @@ import "net/http"
 
 type Rule struct { Root, Action, Origin string }
 
-func Handler(rule Rule) http.Handler {
+type Offering struct { Root string; Sealed, Complete bool; Count, Bytes int }
+
+func Handler(rule Rule, offering Offering) http.Handler {
     return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         w.Header().Set("Content-Type", "application/json")
         _, _ = w.Write([]byte("{\"decision\":\"hold\"}"))
