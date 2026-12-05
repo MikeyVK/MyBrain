@@ -5,14 +5,20 @@
   "issue_number": 28,
   "workflow_name": "feature",
   "current_phase": "implementation",
-  "current_cycle": 2,
-  "last_cycle": 1,
+  "current_cycle": 3,
+  "last_cycle": 2,
   "cycle_history": [
     {
       "cycle_number": 2,
       "name": "Whole offering and rule provenance",
       "forced": false,
       "entered": "2026-12-05T17:29:49.565339+00:00"
+    },
+    {
+      "cycle_number": 3,
+      "name": "Shared decision authority and history",
+      "forced": false,
+      "entered": "2026-12-05T17:40:34.805084+00:00"
     }
   ],
   "required_phases": [
@@ -55,5 +61,5 @@
     }
   ],
   "reconstructed": false,
-  "current_sub_phase": "refactor"
+  "current_sub_phase": null
 }
