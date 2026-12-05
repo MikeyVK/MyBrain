@@ -1,0 +1,855 @@
+# pgmcp:v1 id=yaml_configuration pv=1.0.0 pf=PLMSEYmswjuR9tyD sf=-oVZuNta7_OKMiw4
+
+# Synthetic startup and neutral read-only fixture expectations from issue 24 Design.
+
+"fixture_version": "REG-01-startup/1"
+"design_revision": "317dfd5e3f6013c0b4316ef6efa7c15bf2a12f74"
+"private_marker": "SYNTHETIC_DO_NOT_EMIT_24"
+"vectors":
+- "id": "nas-default-omitted"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": true
+    "interval_seconds": 1
+- "id": "nas-default-empty"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+    "coverage_timer": {}
+  "expected":
+    "accepted": true
+    "interval_seconds": 1
+- "id": "nas-min-interval"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+    "coverage_timer":
+      "interval_seconds": 1
+  "expected":
+    "accepted": true
+    "interval_seconds": 1
+- "id": "nas-max-interval"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+    "coverage_timer":
+      "interval_seconds": 10
+  "expected":
+    "accepted": true
+    "interval_seconds": 10
+- "id": "nas-trusted-proxy"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "trusted_proxy"
+      "proxy_origin": "https://proxy.example.invalid"
+      "proxy_identity_ref": "opaque-proxy"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": true
+    "interval_seconds": 1
+- "id": "nas-timer-zero"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+    "coverage_timer":
+      "interval_seconds": 0
+  "expected":
+    "accepted": false
+    "pointer": "/coverage_timer/interval_seconds"
+    "reason": "INVALID_VALUE"
+- "id": "nas-timer-too-large"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+    "coverage_timer":
+      "interval_seconds": 11
+  "expected":
+    "accepted": false
+    "pointer": "/coverage_timer/interval_seconds"
+    "reason": "INVALID_VALUE"
+- "id": "nas-timer-null"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+    "coverage_timer": null
+  "expected":
+    "accepted": false
+    "pointer": "/coverage_timer"
+    "reason": "INVALID_VALUE"
+- "id": "nas-timer-null-interval"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+    "coverage_timer":
+      "interval_seconds": null
+  "expected":
+    "accepted": false
+    "pointer": "/coverage_timer/interval_seconds"
+    "reason": "INVALID_VALUE"
+- "id": "nas-timer-fractional"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+    "coverage_timer":
+      "interval_seconds": 1.5
+  "expected":
+    "accepted": false
+    "pointer": "/coverage_timer/interval_seconds"
+    "reason": "INVALID_VALUE"
+- "id": "nas-timer-unknown-field"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+    "coverage_timer":
+      "interval_seconds": 2
+      "SYNTHETIC_DO_NOT_EMIT_24": "opaque"
+  "expected":
+    "accepted": false
+    "pointer": "/coverage_timer"
+    "reason": "UNKNOWN_MEMBER"
+- "id": "nas-tls-missing-key"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-cert"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/trust/private_key_ref"
+    "reason": "REQUIRED_MEMBER"
+- "id": "nas-proxy-missing-identity"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "trusted_proxy"
+      "proxy_origin": "https://proxy.example.invalid"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/trust/proxy_identity_ref"
+    "reason": "REQUIRED_MEMBER"
+- "id": "nas-mixed-trust"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+      "proxy_origin": "https://proxy.example.invalid"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/trust"
+    "reason": "UNKNOWN_MEMBER"
+- "id": "nas-relative-root"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "relative"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/archive_root"
+    "reason": "INVALID_VALUE"
+- "id": "nas-invalid-port"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "localhost"
+      "port": 65536
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/listener/port"
+    "reason": "INVALID_VALUE"
+- "id": "nas-secret-object"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref":
+      "value": "SYNTHETIC_DO_NOT_EMIT_24"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/owner_credential_ref"
+    "reason": "INVALID_VALUE"
+- "id": "nas-origin-userinfo"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://SYNTHETIC_DO_NOT_EMIT_24@nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/public_origin"
+    "reason": "INVALID_VALUE"
+- "id": "nas-origin-path"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid/private-pass"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/public_origin"
+    "reason": "INVALID_VALUE"
+- "id": "nas-origin-query"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid?"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/public_origin"
+    "reason": "INVALID_VALUE"
+- "id": "nas-origin-fragment"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/1"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid#"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/public_origin"
+    "reason": "INVALID_VALUE"
+- "id": "nas-wrong-version"
+  "contract": "NasBoot/1"
+  "input":
+    "schema_version": "NasBoot/2"
+    "deployment_id": "00000000-0000-4000-8000-000000000021"
+    "public_origin": "https://nas.example.invalid"
+    "listener":
+      "host": "127.0.0.1"
+      "port": 443
+    "trust":
+      "kind": "tls"
+      "certificate_ref": "opaque-nas-cert"
+      "private_key_ref": "opaque-nas-key"
+    "owner_credential_ref": "opaque-owner"
+    "postgres_ref": "opaque-db"
+    "archive_root": "/archive"
+    "staging_root": "/stage"
+    "working_root": "/work"
+  "expected":
+    "accepted": false
+    "pointer": "/schema_version"
+    "reason": "INVALID_VALUE"
+- "id": "agent-unpaired"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "C:\\Neutral\\State"
+    "management_origin": "http://127.0.0.1:5137"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "unpaired"
+  "expected":
+    "accepted": true
+- "id": "agent-paired-offline"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "C:\\Neutral\\State"
+    "management_origin": "http://[::1]:65535"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "paired"
+      "nas_authority":
+        "incarnation": "00000000-0000-4000-8000-000000000022"
+        "origin": "https://unreachable.example.invalid"
+      "trust":
+        "kind": "pin"
+        "certificate_sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+      "device_credential_ref": "opaque-device"
+  "expected":
+    "accepted": true
+- "id": "agent-absolute-unc"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "\\\\test-host\\private-share\\state"
+    "management_origin": "http://127.0.0.1:5137"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "unpaired"
+  "expected":
+    "accepted": true
+- "id": "agent-missing-device-ref"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "C:\\Neutral\\State"
+    "management_origin": "http://127.0.0.1:5137"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "paired"
+      "nas_authority":
+        "incarnation": "00000000-0000-4000-8000-000000000022"
+        "origin": "https://unreachable.example.invalid"
+      "trust":
+        "kind": "pin"
+        "certificate_sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+  "expected":
+    "accepted": false
+    "pointer": "/enrollment/device_credential_ref"
+    "reason": "REQUIRED_MEMBER"
+- "id": "agent-mixed-enrollment"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "C:\\Neutral\\State"
+    "management_origin": "http://127.0.0.1:5137"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "unpaired"
+      "device_credential_ref": "SYNTHETIC_DO_NOT_EMIT_24"
+  "expected":
+    "accepted": false
+    "pointer": "/enrollment"
+    "reason": "UNKNOWN_MEMBER"
+- "id": "agent-remote-management"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "C:\\Neutral\\State"
+    "management_origin": "http://nas.example.invalid:5137"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "unpaired"
+  "expected":
+    "accepted": false
+    "pointer": "/management_origin"
+    "reason": "INVALID_VALUE"
+- "id": "agent-implicit-port"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "C:\\Neutral\\State"
+    "management_origin": "http://localhost"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "unpaired"
+  "expected":
+    "accepted": false
+    "pointer": "/management_origin"
+    "reason": "INVALID_VALUE"
+- "id": "agent-zero-port"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "C:\\Neutral\\State"
+    "management_origin": "http://127.0.0.1:0"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "unpaired"
+  "expected":
+    "accepted": false
+    "pointer": "/management_origin"
+    "reason": "INVALID_VALUE"
+- "id": "agent-relative-state"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "C:private-state"
+    "management_origin": "http://127.0.0.1:5137"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "unpaired"
+  "expected":
+    "accepted": false
+    "pointer": "/state_location"
+    "reason": "INVALID_VALUE"
+- "id": "agent-invalid-pin"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "C:\\Neutral\\State"
+    "management_origin": "http://127.0.0.1:5137"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "paired"
+      "nas_authority":
+        "incarnation": "00000000-0000-4000-8000-000000000022"
+        "origin": "https://unreachable.example.invalid"
+      "trust":
+        "kind": "pin"
+        "certificate_sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      "device_credential_ref": "opaque-device"
+  "expected":
+    "accepted": false
+    "pointer": "/enrollment/trust/certificate_sha256"
+    "reason": "INVALID_VALUE"
+- "id": "agent-provider-kind"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/1"
+    "state_location": "C:\\Neutral\\State"
+    "management_origin": "http://127.0.0.1:5137"
+    "credential_provider":
+      "kind": "machine_bound"
+      "provider_ref": "SYNTHETIC_DO_NOT_EMIT_24"
+    "enrollment":
+      "kind": "unpaired"
+  "expected":
+    "accepted": false
+    "pointer": "/credential_provider/kind"
+    "reason": "INVALID_VALUE"
+- "id": "agent-wrong-version"
+  "contract": "AgentBoot/1"
+  "input":
+    "schema_version": "AgentBoot/2"
+    "state_location": "C:\\Neutral\\State"
+    "management_origin": "http://127.0.0.1:5137"
+    "credential_provider":
+      "kind": "user_bound"
+      "provider_ref": "opaque-provider"
+    "enrollment":
+      "kind": "unpaired"
+  "expected":
+    "accepted": false
+    "pointer": "/schema_version"
+    "reason": "INVALID_VALUE"
+- "id": "web-nas-online"
+  "contract": "WebCapabilities/1"
+  "input":
+    "schema_version": "WebCapabilities/1"
+    "mode": "nas_online"
+    "origin_family": "https_same_origin"
+    "actions":
+    - "search"
+    - "list_versions"
+  "expected":
+    "accepted": true
+    "authenticated_origin": "https://nas.example.invalid"
+- "id": "web-nas-empty"
+  "contract": "WebCapabilities/1"
+  "input":
+    "schema_version": "WebCapabilities/1"
+    "mode": "nas_online"
+    "origin_family": "https_same_origin"
+    "actions": []
+  "expected":
+    "accepted": true
+    "authenticated_origin": "https://nas.example.invalid"
+- "id": "web-local"
+  "contract": "WebCapabilities/1"
+  "input":
+    "schema_version": "WebCapabilities/1"
+    "mode": "local_agent"
+    "origin_family": "loopback_same_origin"
+    "actions":
+    - "onboarding"
+    - "local_preview"
+    - "local_draft"
+    - "local_control"
+  "expected":
+    "accepted": true
+    "authenticated_origin": "http://localhost:65535"
+- "id": "web-local-nas-control"
+  "contract": "WebCapabilities/1"
+  "input":
+    "schema_version": "WebCapabilities/1"
+    "mode": "local_agent"
+    "origin_family": "loopback_same_origin"
+    "actions":
+    - "local_preview"
+    - "policy_confirm"
+  "expected":
+    "accepted": false
+    "authenticated_origin": "http://localhost:65535"
+    "pointer": "/actions/1"
+    "reason": "INVALID_VALUE"
+- "id": "web-duplicate-actions"
+  "contract": "WebCapabilities/1"
+  "input":
+    "schema_version": "WebCapabilities/1"
+    "mode": "local_agent"
+    "origin_family": "loopback_same_origin"
+    "actions":
+    - "local_preview"
+    - "local_preview"
+  "expected":
+    "accepted": false
+    "authenticated_origin": "http://localhost:65535"
+    "pointer": "/actions/1"
+    "reason": "INVALID_VALUE"
+- "id": "web-unknown-action"
+  "contract": "WebCapabilities/1"
+  "input":
+    "schema_version": "WebCapabilities/1"
+    "mode": "nas_online"
+    "origin_family": "https_same_origin"
+    "actions":
+    - "SYNTHETIC_DO_NOT_EMIT_24"
+  "expected":
+    "accepted": false
+    "authenticated_origin": "https://nas.example.invalid"
+    "pointer": "/actions/0"
+    "reason": "INVALID_VALUE"
+- "id": "web-wrong-family"
+  "contract": "WebCapabilities/1"
+  "input":
+    "schema_version": "WebCapabilities/1"
+    "mode": "local_agent"
+    "origin_family": "https_same_origin"
+    "actions":
+    - "onboarding"
+    - "local_preview"
+    - "local_draft"
+    - "local_control"
+  "expected":
+    "accepted": false
+    "authenticated_origin": "http://localhost:65535"
+    "pointer": "/origin_family"
+    "reason": "INVALID_VALUE"
+- "id": "web-wrong-authenticated-origin"
+  "contract": "WebCapabilities/1"
+  "input":
+    "schema_version": "WebCapabilities/1"
+    "mode": "local_agent"
+    "origin_family": "loopback_same_origin"
+    "actions":
+    - "onboarding"
+    - "local_preview"
+    - "local_draft"
+    - "local_control"
+  "expected":
+    "accepted": false
+    "authenticated_origin": "https://nas.example.invalid"
+    "external_origin_check": true
+    "pointer": "/origin_family"
+    "reason": "INVALID_VALUE"
+- "id": "web-bad-mode"
+  "contract": "WebCapabilities/1"
+  "input":
+    "schema_version": "WebCapabilities/1"
+    "mode": "SYNTHETIC_DO_NOT_EMIT_24"
+    "origin_family": "loopback_same_origin"
+    "actions":
+    - "onboarding"
+    - "local_preview"
+    - "local_draft"
+    - "local_control"
+  "expected":
+    "accepted": false
+    "authenticated_origin": "http://localhost:65535"
+    "pointer": "/mode"
+    "reason": "INVALID_VALUE"
+- "id": "web-wrong-version"
+  "contract": "WebCapabilities/1"
+  "input":
+    "schema_version": "WebCapabilities/2"
+    "mode": "nas_online"
+    "origin_family": "https_same_origin"
+    "actions":
+    - "search"
+    - "list_versions"
+  "expected":
+    "accepted": false
+    "pointer": "/schema_version"
+    "reason": "INVALID_VALUE"
+    "authenticated_origin": "https://nas.example.invalid"
+"neutral":
+  "input_utf8_base64": "NQ=="
+  "earlier":
+    "ref":
+      "item_id": "00000000-0000-4000-8000-000000000025"
+      "revision_id": "00000000-0000-4000-8000-000000000026"
+    "minimum": 4
+    "matched": true
+  "later":
+    "ref":
+      "item_id": "00000000-0000-4000-8000-000000000025"
+      "revision_id": "00000000-0000-4000-8000-000000000027"
+    "minimum": 6
+    "matched": false
+  "expected_command_count": 0
+  "expected_schedule_count": 0
