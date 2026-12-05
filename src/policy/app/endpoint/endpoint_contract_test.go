@@ -110,6 +110,22 @@ func TestEndpointPrivateOfflineRestartAndConflict(t *testing.T) {
 	if err != nil || endpoint.Applies(visible, "B") || !endpoint.Applies(visible, "A") {
 		t.Fatal("shareable device-only description widened execution reach")
 	}
+	sharedAll := choice
+	sharedAll.OperationID = "shared-all-A"
+	sharedAll.Reach = "all"
+	if err = a.Put(ctx, sharedAll); err != nil {
+		t.Fatal(err)
+	}
+	if err = b.AcceptShared(ctx, sharedAll); err != nil {
+		t.Fatal(err)
+	}
+	beforeNAS, err := b.Get(ctx, sharedAll.OperationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !endpoint.Applies(beforeNAS, "A") || endpoint.Applies(beforeNAS, "B") {
+		t.Fatal("offline all choice escaped origin before NAS confirmation")
+	}
 	remote := choice
 	remote.OperationID = "choice-B"
 	remote.OriginDevice = "B"
@@ -141,6 +157,15 @@ func TestEndpointPrivateOfflineRestartAndConflict(t *testing.T) {
 	cmd.Env = append(os.Environ(), "MYBRAIN_ENDPOINT_RELOAD=B")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("second endpoint process reload failed: %s", output)
+	}
+	dbB, b = open("B", pathB)
+	defer dbB.Close()
+	afterRestart, err := b.Get(ctx, sharedAll.OperationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if endpoint.Applies(afterRestart, "B") {
+		t.Fatal("offline all choice escaped origin after restart")
 	}
 }
 
