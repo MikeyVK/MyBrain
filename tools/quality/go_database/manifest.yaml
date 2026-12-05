@@ -6,8 +6,24 @@
 "version": "1.0.0"
 "files":
 - "adapter.py"
+- "module_check.py"
 - "config.json"
 "roles":
+  "check":
+    "contract_version": 1
+    "entrypoint":
+      "executable": "python"
+      "args":
+      - "package_file": "module_check.py"
+    "capabilities":
+      "bootstrap":
+        "inputs":
+        - "content"
+        "requires_file": false
+      "module":
+        "inputs":
+        - "content"
+        "requires_file": false
   "test":
     "contract_version": 1
     "entrypoint":

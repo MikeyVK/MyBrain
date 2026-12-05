@@ -26,7 +26,7 @@ This source is a proposal, not an admitted binding or evidence that a storage te
 
 ## Closed deployment configuration
 
-The local-only `config.json` has exactly these keys: `workspace`, `module`, `module_name`, `go`, `go_sha256`, `go_mod_sha256`, `go_sum_sha256`, `cache`, `cache_manifest`, `cache_manifest_sha256`, `test_targets`, `database` and `local_dependency`. Paths are absolute, canonical, worktree-local and checked for reparse points and linked files. `test_targets` is a nonempty list of literal module-relative package directories; explicit requests must be a subset of those exact targets. The database value is `postgres`, `sqlite` or `both`. No configuration, credential or host path belongs in Git.
+The local-only `config.json` has exactly these keys: `workspace`, `module`, `module_name`, `go`, `go_sha256`, `go_mod_sha256`, `go_sum_sha256`, `cache`, `cache_manifest`, `cache_manifest_sha256`, `test_targets`, `requires` and `local_dependency`. Paths are absolute, canonical, worktree-local and checked for reparse points and linked files. `test_targets` maps literal module-relative package directories to one exact synthetic service each. A request selects exactly one configured target. PostgreSQL configuration names the loopback host, port, synthetic database and user; SQLite has no PostgreSQL settings. `requires` contains the exact required module versions. No configuration, credential or host path belongs in Git.
 
 The intended Policy composition is `src/policy/app` with separate `authority` and `endpoint` integration test targets. They are proposed, not yet existing or admitted. The Go policy kernel remains in its dependency-free module. An optional local dependency requires an exact module name, worktree-local directory, manifest path and manifest SHA-256. At most one exact single-line local `replace` is admitted, matching that directory. The referenced source tree is inventoried and checked before and after the test. Final paths, Go module bytes, target list and both manifests must be independently reviewed before activation; NAS receives its own corresponding worktree configuration.
 
@@ -38,11 +38,49 @@ The fixed test command uses `GOPROXY=off`, `GOSUMDB=off`, `GOTOOLCHAIN=local`, `
 
 ## Synthetic database boundary
 
-For PostgreSQL, the runtime supplies `MYBRAIN_TEST_PG_DSN` only through the host environment. The proposed adapter accepts a loopback address, a synthetic database name beginning `mybrain_test_`, simple synthetic credentials and only the stated TLS option. For SQLite, `MYBRAIN_TEST_SQLITE_DIR` points to the individual invocation scratch. Actual database services, directories and ports remain per-worktree and outside tracked files. The adapter redacts the complete supplied DSN and password in native output; test code must not log secrets or fragments. A successful Go tool envelope alone is not test evidence: every selected package must contain a running test and a completed package pass.
+For PostgreSQL, the runtime supplies `MYBRAIN_TEST_PG_DSN` only through the host environment. The proposed adapter accepts a loopback address, a synthetic database name beginning `mybrain_test_`, simple synthetic credentials and only the stated TLS option. For SQLite, `MYBRAIN_TEST_SQLITE_DIR` points to the individual invocation scratch. Actual database services, directories and ports remain per-worktree and outside tracked files. The adapter redacts the complete supplied DSN and password in native output; test code must not log secrets or fragments. A successful Go tool envelope alone is not test evidence: the selected package must contain an actually passed named leaf test and a completed package pass. Skip-only and build/dependency failures remain unavailable. A failed result requires a named test failure with assertion evidence and a package failure. Original events are classified before redaction.
+
+## Proposed guarded composition module
+
+The existing `go_module` scaffold supplies its provenance header. The proposed `bootstrap` capability admits only its exact dependency-free initial rendering for the same target, SHA-256 `687c00cce9c2333e0df4dcfdfbd68d2a13dc38c084a03a90f13b72f924997555`; it cannot accept the final module. After that scaffold, switch the local `go_module_preflight` profile from this temporary bootstrap check to the separate `module` check and apply the final content with `safe_edit_file` under enforce. Restore the original profile after this narrowly scoped operation. Both checks are bound only after independent review; this sequence does not change the existing kernel adapter or its source. The separate proposed `module` content capability accepts only the exact target `src/policy/app/go.mod` and the complete UTF-8 bytes below (LF line endings, including the final newline), SHA-256 `be86c854671d48d6d2a0f4cd4370f2469a5b416affecd152c3d48f484a7aea05`. Its `../go` replacement resolves to the existing policy kernel. The Go sum lock is separately checked against the pinned digest above by the test adapter; scaffold review alone does not assert a lock or any product test. The template and new content capability must be reviewed before local deployment. The existing kernel module check remains unchanged.
+
+```go
+// pgmcp:v1 id=go_module pv=1.0.0 pf=zuo6Uf8WmuaA4fv6 sf=HGdpMOxjoeOCQZLf
+
+module github.com/mikeyvk/mybrain/policy/app
+
+go 1.27.4
+
+require (
+	github.com/mikeyvk/mybrain/policy/go v0.0.0
+	github.com/jackc/pgx/v5 v5.13.0
+	modernc.org/sqlite v1.64.0
+)
+
+require (
+	github.com/dustin/go-humanize v1.1.0 // indirect
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/puddle/v2 v2.2.3 // indirect
+	github.com/mattn/go-isatty v0.0.24 // indirect
+	github.com/ncruces/go-strftime v1.1.0 // indirect
+	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	golang.org/x/sync v0.24.0 // indirect
+	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/text v0.41.0 // indirect
+	modernc.org/libc v1.80.1 // indirect
+	modernc.org/mathutil v1.7.1 // indirect
+	modernc.org/memory v1.12.1 // indirect
+)
+
+replace github.com/mikeyvk/mybrain/policy/go => ../go
+```
+
+The proposed local deployment maps `authority` to PostgreSQL at loopback port `55428`, database `mybrain_test_policy`, user `mybrain_policy_test`; `endpoint` maps exclusively to SQLite in its invocation scratch. No credential is stored in this source or the proposed local configuration. The exact local configuration and source inventories are retained under the ignored issue scratch for review. The kernel inventory SHA-256 is `3d002a1683c16da0187f18bd127ba22ec415c1a5c5fea17c0d010d592d19c240`; the offline source-cache inventory SHA-256 is `86f80054af01824d8217edd79168dc1b85da6627d05af48b2736fe64dd4f7dce`. Before native execution, copy the verified cache into the designated separate local cache and validate that inventory again. The product target directories and their test sources must actually exist before a test binding can be admitted or dispatched.
 
 ## Admission and observed preflight
 
-The proposed source and manifest are not installed as a trusted adapter. The local Go module lock was read and its sum hash matched the pin. A read-only cache inventory found 8,145 regular files; its local manifest identity is evidence for that observed source cache, not authorization to use a future copy. Direct synthetic preflight accepted a small cache inventory and refused an outside-module target, a missing `go.sum` and an incorrect lock before invoking Go. These were direct source-level probes, not native PGMCP admission or database behavior tests.
+The proposed source and manifest are not installed as a trusted adapter. The local Go module lock was read and its sum hash matched the pin. A read-only cache inventory found 8,145 regular files; its local manifest identity is evidence for that observed source cache, not authorization to use a future copy. Direct synthetic preflight exercised the installed test/v1 request and response models, event classification, exact module requirements and replace, target boundary and cache/lock rejection. These were direct source-level probes, not native PGMCP admission or database behavior tests.
 
 Before use, independently review exact source, module and lock bytes, copied-cache manifest and configured targets. Then separately admit the adapter in the named worktree and demonstrate native positive, outside-scope, missing/mismatched-lock, no-tests and offline results. Qualify actual PostgreSQL and SQLite behavior with synthetic data. Missing required evidence blocks the relevant cycle.
 
