@@ -6,7 +6,6 @@ package authority_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -42,7 +41,8 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	initial := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: budget}
 	chosen := preview.Rule{Root: "root", Action: "metadata-index", Origin: "B-choice", Allowed: true, Budget: budget}
 	offer := preview.Offering{Root: "root", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-01-01T00:00:00Z", Pages: []preview.Page{{Count: 1, Bytes: 12}}}
-	seal, err := authority.OfferingSeal(offer)
+	frozen := authority.FrozenOffering{Offering: offer, Members: []authority.FrozenMember{{ID: "member-1", Bytes: 12}}}
+	seal, err := authority.FrozenSeal(frozen)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,14 +56,14 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := json.Marshal(offer)
-	if _, err = pg.ExecContext(ctx, `INSERT INTO pol_preview_offerings VALUES($1,$2,$3)`, seal, "Offering/1", string(raw)); err != nil {
-		t.Fatal(err)
-	}
 	actorA := authority.Actor{Owner: "owner", Endpoint: "A"}
 	actorB := authority.Actor{Owner: "owner", Endpoint: "B"}
 	ctxA := context.WithValue(ctx, principalKey{}, actorA)
 	ctxB := context.WithValue(ctx, principalKey{}, actorB)
+	registered, err := service.RegisterFrozen(ctxA, actorA, frozen)
+	if err != nil || registered != seal {
+		t.Fatal("frozen offering registration failed")
+	}
 	boot := func(id string) []byte {
 		return []byte(fmt.Sprintf(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"paired","nas_authority":{"incarnation":"00000000-0000-4000-8000-000000000021","origin":"https://nas.example.invalid"},"trust":{"kind":"pin","certificate_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"device_credential_ref":"device-%s"}}`, id))
 	}

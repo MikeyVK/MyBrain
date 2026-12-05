@@ -93,6 +93,11 @@ func NewPreviewVerifier(source EvidenceSource) PreviewVerifier {
 		if source == nil || tx == nil {
 			return ErrReevaluate
 		}
+		if req.TargetEndpoint != "" {
+			if _, err := readFrozen(ctx, tx, req.OfferingSeal); err != nil {
+				return ErrReevaluate
+			}
+		}
 		rule, offer, err := source.ReadPreviewInputs(ctx, tx, req.ExpectedRevision, req.OfferingSeal)
 		if err != nil {
 			return ErrReevaluate

@@ -46,6 +46,9 @@ func (a *Authority) Preview(ctx context.Context, actor Actor, r PublicPreviewReq
 	if owner != actor.Owner {
 		return PublicPreview{}, ErrUnauthorized
 	}
+	if _, err = readFrozen(ctx, tx, r.Seal); err != nil {
+		return PublicPreview{}, ErrReevaluate
+	}
 	rule, offer, err := (SQLPreviewSource{}).ReadPreviewInputs(ctx, tx, revision, r.Seal)
 	if err != nil {
 		return PublicPreview{}, err
