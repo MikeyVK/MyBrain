@@ -11,6 +11,7 @@ import (
 	"github.com/mikeyvk/mybrain/policy/go/preview"
 	_ "modernc.org/sqlite"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -81,6 +82,11 @@ func TestEndpointPrivateOfflineRestartAndConflict(t *testing.T) {
 	if err = dbA.Close(); err != nil {
 		t.Fatal(err)
 	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestEndpointReloadSubprocess$")
+	cmd.Env = append(os.Environ(), "MYBRAIN_ENDPOINT_RELOAD=A")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("separate process reload failed: %s", output)
+	}
 	dbA, a = open("A", pathA)
 	defer dbA.Close()
 	saved, err := a.Get(ctx, "private-A")
@@ -127,5 +133,53 @@ func TestEndpointPrivateOfflineRestartAndConflict(t *testing.T) {
 	}
 	if _, err = a.Get(ctx, "draft-A"); err != nil {
 		t.Fatal("local draft lost during conflict")
+	}
+	if err = dbB.Close(); err != nil {
+		t.Fatal(err)
+	}
+	cmd = exec.Command(os.Args[0], "-test.run=^TestEndpointReloadSubprocess$")
+	cmd.Env = append(os.Environ(), "MYBRAIN_ENDPOINT_RELOAD=B")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("second endpoint process reload failed: %s", output)
+	}
+}
+
+func TestEndpointReloadSubprocess(t *testing.T) {
+	device := os.Getenv("MYBRAIN_ENDPOINT_RELOAD")
+	if device == "" {
+		t.Skip("executed by endpoint restart test")
+	}
+	if device != "A" && device != "B" {
+		t.Fatal("unknown synthetic endpoint")
+	}
+	dir := os.Getenv("MYBRAIN_TEST_SQLITE_DIR")
+	path := filepath.Join(dir, "endpoint-"+string(device[0]+32)+".sqlite")
+	raw := []byte(fmt.Sprintf(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"paired","nas_authority":{"incarnation":"00000000-0000-4000-8000-000000000021","origin":"https://nas.example.invalid"},"trust":{"kind":"pin","certificate_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"device_credential_ref":"device-%s"}}`, device))
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	d, err := endpoint.Open(context.Background(), db, device, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if device == "A" {
+		e, err := d.Get(context.Background(), "private-A")
+		if err != nil || e.BaseRevision != "R1" || e.BaseEpoch != 1 || len(e.FrozenMembers) != 1 || e.FrozenMembers[0] != "m1" {
+			t.Fatal("private choice missing after process restart")
+		}
+		draft, err := d.Get(context.Background(), "draft-A")
+		if err != nil || draft.Kind != "draft" {
+			t.Fatal("draft missing after process restart")
+		}
+	} else {
+		shared, err := d.Get(context.Background(), "choice-A")
+		if err != nil || endpoint.Applies(shared, "B") {
+			t.Fatal("shared description expanded scope after restart")
+		}
+		if _, err = d.Get(context.Background(), "choice-B"); err != nil {
+			t.Fatal("second endpoint local choice missing after restart")
+		}
 	}
 }

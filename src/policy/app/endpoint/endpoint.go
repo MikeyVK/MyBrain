@@ -1,17 +1,18 @@
 // pgmcp:v1 id=go_source pv=1.0.0 pf=2D1MeTCnP-d2PrjB sf=HGdpMOxjoeOCQZLf
-
 package endpoint
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	contracts "github.com/mikeyvk/mybrain/contracts/go"
 	"github.com/mikeyvk/mybrain/policy/go/preview"
 )
 
 var (
-	ErrNotImplemented  = errors.New("endpoint not implemented")
 	ErrInvalid         = errors.New("invalid endpoint record")
 	ErrPrivate         = errors.New("private record cannot be shared")
 	ErrOperationReused = errors.New("operation identifier reused")
@@ -23,17 +24,195 @@ type Entry struct {
 	FrozenMembers                                                                       []string
 	Rule                                                                                preview.Rule
 }
-type Driver struct{ db *sql.DB }
+type Driver struct {
+	db        *sql.DB
+	device    string
+	bootstrap contracts.AgentBoot
+}
 
-func Open(ctx context.Context, db *sql.DB, device string, bootstrap []byte) (*Driver, error) {
-	return nil, ErrNotImplemented
+func Open(ctx context.Context, db *sql.DB, device string, raw []byte) (*Driver, error) {
+	if db == nil || device == "" {
+		return nil, ErrInvalid
+	}
+	boot, failure := contracts.DecodeAgentBoot(raw)
+	if failure != nil || boot.Enrollment.Kind != "paired" || boot.Enrollment.DeviceCredentialRef == "" {
+		return nil, ErrInvalid
+	}
+	db.SetMaxOpenConns(1)
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var count int
+	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('endpoint_meta','endpoint_entries')`).Scan(&count); err != nil {
+		return nil, err
+	}
+	if count == 0 {
+		if _, err = tx.ExecContext(ctx, `CREATE TABLE endpoint_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1), version INTEGER NOT NULL, device TEXT NOT NULL, bootstrap_hash TEXT NOT NULL)`); err != nil {
+			return nil, err
+		}
+		if _, err = tx.ExecContext(ctx, `CREATE TABLE endpoint_entries (operation_id TEXT PRIMARY KEY, version INTEGER NOT NULL, origin TEXT NOT NULL, disclosure TEXT NOT NULL, kind TEXT NOT NULL, inbound INTEGER NOT NULL CHECK(inbound IN (0,1)), entry_json TEXT NOT NULL)`); err != nil {
+			return nil, err
+		}
+		sum := sha256.Sum256(raw)
+		if _, err = tx.ExecContext(ctx, `INSERT INTO endpoint_meta VALUES (1,1,?,?)`, device, hex.EncodeToString(sum[:])); err != nil {
+			return nil, err
+		}
+	} else if count != 2 {
+		return nil, ErrInvalid
+	}
+	var version int
+	var storedDevice, storedHash string
+	if err = tx.QueryRowContext(ctx, `SELECT version,device,bootstrap_hash FROM endpoint_meta WHERE singleton=1`).Scan(&version, &storedDevice, &storedHash); err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(raw)
+	if version != 1 || storedDevice != device || storedHash != hex.EncodeToString(sum[:]) {
+		return nil, ErrInvalid
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &Driver{db: db, device: device, bootstrap: boot}, nil
 }
-func (d *Driver) Bootstrap() contracts.AgentBoot             { return contracts.AgentBoot{} }
-func (d *Driver) Put(ctx context.Context, value Entry) error { return ErrNotImplemented }
+func (d *Driver) Bootstrap() contracts.AgentBoot { return d.bootstrap }
+func valid(e Entry) bool {
+	if e.OperationID == "" || e.OriginDevice == "" || e.Root == "" || e.BaseRevision == "" || e.BaseEpoch < 1 || e.Rule.Root != e.Root || e.Rule.Action != "metadata-index" {
+		return false
+	}
+	if e.Disclosure != "private" && e.Disclosure != "shared" {
+		return false
+	}
+	if e.Reach != "device-only" && e.Reach != "all" {
+		return false
+	}
+	if e.Disclosure == "private" && e.Reach != "device-only" {
+		return false
+	}
+	if e.Kind != "draft" && e.Kind != "local-confirmed" {
+		return false
+	}
+	if e.RoundChoice != "frozen" && e.RoundChoice != "pause" && e.RoundChoice != "restart" {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, m := range e.FrozenMembers {
+		if m == "" || seen[m] {
+			return false
+		}
+		seen[m] = true
+	}
+	if e.RoundChoice == "frozen" && len(e.FrozenMembers) == 0 {
+		return false
+	}
+	return true
+}
+func (d *Driver) store(ctx context.Context, e Entry, inbound bool) error {
+	if !valid(e) {
+		return ErrInvalid
+	}
+	if !inbound && e.OriginDevice != d.device {
+		return ErrInvalid
+	}
+	if inbound && (e.Disclosure != "shared" || e.Kind != "local-confirmed") {
+		return ErrInvalid
+	}
+	raw, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	flag := 0
+	if inbound {
+		flag = 1
+	}
+	tx, err := d.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `INSERT INTO endpoint_entries VALUES (?,1,?,?,?,?,?) ON CONFLICT(operation_id) DO NOTHING`, e.OperationID, e.OriginDevice, e.Disclosure, e.Kind, flag, string(raw))
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		var existing string
+		var previous, version int
+		if err = tx.QueryRowContext(ctx, `SELECT entry_json,inbound,version FROM endpoint_entries WHERE operation_id=?`, e.OperationID).Scan(&existing, &previous, &version); err != nil {
+			return err
+		}
+		if existing != string(raw) || previous != flag || version != 1 {
+			return ErrOperationReused
+		}
+	}
+	return tx.Commit()
+}
+func (d *Driver) Put(ctx context.Context, e Entry) error { return d.store(ctx, e, false) }
 func (d *Driver) Get(ctx context.Context, id string) (Entry, error) {
-	return Entry{}, ErrNotImplemented
+	var e Entry
+	var raw string
+	var version int
+	if err := d.db.QueryRowContext(ctx, `SELECT version,entry_json FROM endpoint_entries WHERE operation_id=?`, id).Scan(&version, &raw); err != nil {
+		return e, err
+	}
+	if version != 1 {
+		return e, ErrInvalid
+	}
+	if err := json.Unmarshal([]byte(raw), &e); err != nil {
+		return Entry{}, err
+	}
+	if !valid(e) || e.OperationID != id {
+		return Entry{}, ErrInvalid
+	}
+	return e, nil
 }
-func (d *Driver) Outbox(ctx context.Context) ([]Entry, error)         { return nil, ErrNotImplemented }
-func (d *Driver) AcceptShared(ctx context.Context, value Entry) error { return ErrNotImplemented }
-func Applies(value Entry, device string) bool                         { return false }
-func Reconcile(local, remote Entry) string                            { return "hold" }
+func (d *Driver) Outbox(ctx context.Context) ([]Entry, error) {
+	rows, err := d.db.QueryContext(ctx, `SELECT version,entry_json FROM endpoint_entries WHERE inbound=0 AND disclosure='shared' AND kind='local-confirmed' ORDER BY operation_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Entry
+	for rows.Next() {
+		var v int
+		var raw string
+		var e Entry
+		if err = rows.Scan(&v, &raw); err != nil {
+			return nil, err
+		}
+		if v != 1 {
+			return nil, ErrInvalid
+		}
+		if err = json.Unmarshal([]byte(raw), &e); err != nil {
+			return nil, err
+		}
+		if !valid(e) || e.OriginDevice != d.device || e.Disclosure != "shared" || e.Kind != "local-confirmed" {
+			return nil, ErrInvalid
+		}
+		out = append(out, e)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+func (d *Driver) AcceptShared(ctx context.Context, e Entry) error {
+	if e.Disclosure == "private" {
+		return ErrPrivate
+	}
+	return d.store(ctx, e, true)
+}
+func Applies(e Entry, device string) bool {
+	if !valid(e) || e.Kind != "local-confirmed" || device == "" {
+		return false
+	}
+	if e.Reach == "device-only" {
+		return e.OriginDevice == device
+	}
+	return e.Disclosure == "shared"
+}
+func Reconcile(local, remote Entry) string { return "hold" }
