@@ -1,0 +1,108 @@
+// pgmcp:v1 id=go_source pv=1.0.0 pf=2D1MeTCnP-d2PrjB sf=HGdpMOxjoeOCQZLf
+
+package authority_test
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/mikeyvk/mybrain/policy/app/authority"
+	"github.com/mikeyvk/mybrain/policy/go/preview"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestAuthorityCASAndHistory(t *testing.T) {
+	ctx := context.Background()
+	dsn := os.Getenv("MYBRAIN_TEST_PG_DSN")
+	if dsn == "" {
+		t.Fatal("synthetic PostgreSQL configuration missing")
+	}
+	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		t.Fatal("database open failed")
+	}
+	defer db.Close()
+	a, err := authority.Open(ctx, db, "owner", "A", "R1")
+	if err != nil {
+		t.Fatalf("authority initialization failed: %v", err)
+	}
+	actorA := authority.Actor{Owner: "owner", Endpoint: "A"}
+	actorB := authority.Actor{Owner: "owner", Endpoint: "B"}
+	before, err := a.Snapshot(ctx, actorA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer := preview.Offering{Root: "root", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-01-01T00:00:00Z", Pages: []preview.Page{{Count: 1, Bytes: 12}}}
+	call := func(rule preview.Rule) map[string]any {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", strings.NewReader(`{"root":"root","action":"metadata-index"}`))
+		w := httptest.NewRecorder()
+		preview.Handler(rule, offer).ServeHTTP(w, req)
+		if w.Code != 200 {
+			t.Fatalf("preview status %d", w.Code)
+		}
+		var result map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	r1 := call(preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true})
+	r2 := call(preview.Rule{Root: "root", Action: "metadata-index", Groups: []preview.GroupRule{{Origin: "R2-allow", Allowed: true}, {Origin: "R2-hold", Allowed: false}}})
+	if r1["decision"] != "permit" || r2["decision"] != "require-owner" {
+		t.Fatalf("unexpected public previews: %v %v", r1, r2)
+	}
+	after, err := a.Snapshot(ctx, actorA)
+	if err != nil || before != after {
+		t.Fatal("preview changed durable authority state")
+	}
+	first := authority.ConfirmRequest{Actor: actorA, OperationID: "op-1", ExpectedRevision: "R1", NewRevision: "R1-confirmed", ExpectedEpoch: 1, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r1", Effects: "metadata-index", OwnerConfirmed: true}
+	d1, err := a.Confirm(ctx, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d1.BasisRevision != "R1" || d1.OfferingSeal != "sealed-12" || d1.Status != "confirmed-pending" {
+		t.Fatalf("incorrect initial decision: %+v", d1)
+	}
+	latest, err := a.Takeover(ctx, authority.TakeoverRequest{Actor: actorB, OperationID: "takeover-1", TargetEndpoint: "B", ExpectedEpoch: 1, OwnerConfirmed: true})
+	if err != nil || latest.Epoch != 2 || latest.ActiveEndpoint != "B" {
+		t.Fatalf("takeover failed: %+v %v", latest, err)
+	}
+	retry, err := a.Confirm(ctx, first)
+	if err != nil || retry != d1 {
+		t.Fatal("identical accepted retry changed after takeover")
+	}
+	changed := first
+	changed.Effects = "different"
+	if _, err = a.Confirm(ctx, changed); !errors.Is(err, authority.ErrOperationReused) {
+		t.Fatalf("changed retry accepted: %v", err)
+	}
+	former := authority.ConfirmRequest{Actor: actorA, OperationID: "former", ExpectedRevision: latest.Revision, NewRevision: "R2", ExpectedEpoch: latest.Epoch, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r2", Effects: "metadata-index", OwnerConfirmed: true}
+	if _, err = a.Confirm(ctx, former); !errors.Is(err, authority.ErrUnauthorized) {
+		t.Fatalf("former administrator accepted: %v", err)
+	}
+	stale := former
+	stale.Actor = actorB
+	stale.OperationID = "stale"
+	stale.ExpectedEpoch = 1
+	if _, err = a.Confirm(ctx, stale); !errors.Is(err, authority.ErrStale) {
+		t.Fatalf("stale epoch accepted: %v", err)
+	}
+	second := former
+	second.Actor = actorB
+	second.OperationID = "op-2"
+	d2, err := a.Confirm(ctx, second)
+	if err != nil || d2.Revision != "R2" {
+		t.Fatalf("new current decision failed: %+v %v", d2, err)
+	}
+	historical, err := a.Decision(ctx, actorA, "op-1")
+	if err != nil || historical != d1 || historical.BasisRevision != "R1" {
+		t.Fatalf("historical basis was not retained: %+v %v", historical, err)
+	}
+}
