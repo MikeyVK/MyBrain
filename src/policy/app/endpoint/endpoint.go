@@ -90,7 +90,7 @@ func valid(e Entry) bool {
 	if e.Disclosure == "private" && e.Reach != "device-only" {
 		return false
 	}
-	if e.Kind != "draft" && e.Kind != "local-confirmed" {
+	if e.Kind != "draft" && e.Kind != "local-confirmed" && e.Kind != "installed" {
 		return false
 	}
 	if e.RoundChoice != "frozen" && e.RoundChoice != "pause" && e.RoundChoice != "restart" {
@@ -151,7 +151,12 @@ func (d *Driver) store(ctx context.Context, e Entry, inbound bool) error {
 	}
 	return tx.Commit()
 }
-func (d *Driver) Put(ctx context.Context, e Entry) error { return d.store(ctx, e, false) }
+func (d *Driver) Put(ctx context.Context, e Entry) error {
+	if e.Kind == "installed" {
+		return ErrInvalid
+	}
+	return d.store(ctx, e, false)
+}
 func (d *Driver) Get(ctx context.Context, id string) (Entry, error) {
 	var e Entry
 	var raw string
@@ -215,13 +220,112 @@ func Applies(e Entry, device string) bool {
 	}
 	return e.Disclosure == "shared"
 }
-func Reconcile(local, remote Entry) string { return "hold" }
 
-func (d *Driver) Install(ctx context.Context, id, revision string, rule preview.Rule, verify func(context.Context, string, string, preview.Rule) error) error {
-	return ErrNotImplemented
+// Reconcile reports only a candidate independence; the composition must still
+// revalidate the evidence and current authority before dispatch.
+func Reconcile(local, remote Entry) string {
+	if !valid(local) || !valid(remote) || local.Root == remote.Root || local.Kind != "local-confirmed" || remote.Kind != "local-confirmed" {
+		return "hold"
+	}
+	a, b := local.Rule.Pending, remote.Rule.Pending
+	if a == nil || b == nil || !a.Known || !b.Known || !a.BudgetDisjoint || !b.BudgetDisjoint {
+		return "hold"
+	}
+	overlaps := func(x, y []string) bool {
+		for _, v := range x {
+			if v == "" {
+				return true
+			}
+			for _, w := range y {
+				if w == "" || v == w {
+					return true
+				}
+			}
+		}
+		for _, w := range y {
+			if w == "" {
+				return true
+			}
+		}
+		return false
+	}
+	if overlaps(a.Effects, b.Effects) || overlaps(a.Targets, b.Targets) || overlaps(a.Writes, b.Writes) || overlaps(a.Writes, b.Reads) || overlaps(a.Reads, b.Writes) {
+		return "hold"
+	}
+	return "independent"
+}
+
+// Install relies on the composition's trusted verifier to authenticate a current
+// confirmed decision and its exact rule. The effective rule and receipt change
+// atomically; neither operation confirms a decision at the authority.
+func (d *Driver) Install(ctx context.Context, id, revision string, rule preview.Rule, verify func(context.Context, string, string, string, preview.Rule) error) error {
+	if id == "" || id == "current" || revision == "" || verify == nil || rule.Root == "" || rule.Action != "metadata-index" {
+		return ErrInvalid
+	}
+	if err := verify(ctx, d.device, id, revision, rule); err != nil {
+		return err
+	}
+	receipt := Entry{OperationID: "installed:" + id, OriginDevice: d.device, Disclosure: "private", Reach: "device-only", Root: rule.Root, BaseRevision: revision, BaseEpoch: 1, RoundChoice: "pause", Kind: "installed", Rule: rule}
+	current := receipt
+	current.OperationID = "installed:current"
+	raw, err := json.Marshal(receipt)
+	if err != nil {
+		return err
+	}
+	effective, err := json.Marshal(current)
+	if err != nil {
+		return err
+	}
+	tx, err := d.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `INSERT INTO endpoint_entries VALUES (?,1,?,?,?,?,?) ON CONFLICT(operation_id) DO NOTHING`, receipt.OperationID, receipt.OriginDevice, receipt.Disclosure, receipt.Kind, 0, string(raw))
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		var existing string
+		var version int
+		if err = tx.QueryRowContext(ctx, `SELECT version,entry_json FROM endpoint_entries WHERE operation_id=?`, receipt.OperationID).Scan(&version, &existing); err != nil {
+			return err
+		}
+		if version != 1 || existing != string(raw) {
+			return ErrOperationReused
+		}
+		return tx.Commit()
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO endpoint_entries VALUES (?,1,?,?,?,?,?) ON CONFLICT(operation_id) DO UPDATE SET version=excluded.version,origin=excluded.origin,disclosure=excluded.disclosure,kind=excluded.kind,inbound=excluded.inbound,entry_json=excluded.entry_json`, current.OperationID, current.OriginDevice, current.Disclosure, current.Kind, 0, string(effective))
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 func (d *Driver) Acknowledgment(ctx context.Context, id string) (string, error) {
-	return "", ErrNotImplemented
+	if id == "" || id == "current" {
+		return "", ErrInvalid
+	}
+	e, err := d.Get(ctx, "installed:"+id)
+	if err != nil {
+		return "", err
+	}
+	if e.Kind != "installed" || e.OriginDevice != d.device {
+		return "", ErrInvalid
+	}
+	return e.BaseRevision, nil
 }
-
-var ErrNotImplemented = errors.New("installation not implemented")
+func (d *Driver) Effective(ctx context.Context) (string, preview.Rule, error) {
+	e, err := d.Get(ctx, "installed:current")
+	if err != nil {
+		return "", preview.Rule{}, err
+	}
+	if e.Kind != "installed" || e.OriginDevice != d.device {
+		return "", preview.Rule{}, ErrInvalid
+	}
+	return e.BaseRevision, e.Rule, nil
+}

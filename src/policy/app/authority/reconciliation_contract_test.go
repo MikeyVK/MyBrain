@@ -146,13 +146,26 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if saved, err := a.Get(ctx, "draft-A"); err != nil || saved.Rule.Origin != "R1" || saved.RoundChoice != "frozen" {
 		t.Fatal("original draft lost")
 	}
+	if queued, err := a.Outbox(ctx); err != nil || len(queued) != 0 {
+		t.Fatal("unconfirmed draft dispatched")
+	}
+	if _, _, err := b.Effective(ctx); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatal("rule installed before explicit installation")
+	}
 	if _, err = a.Acknowledgment(ctx, decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatal("spurious A acknowledgment")
 	}
 	if _, err = b.Acknowledgment(ctx, decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatal("spurious B acknowledgment")
 	}
-	verifier := func(ctx context.Context, id, revision string, rule preview.Rule) error {
+	verifier := func(ctx context.Context, device, id, revision string, rule preview.Rule) error {
+		if device != "B" {
+			return endpoint.ErrInvalid
+		}
+		snapshot, err := service.Snapshot(ctxB, actorB)
+		if err != nil || snapshot.Revision != revision {
+			return endpoint.ErrInvalid
+		}
 		d, err := service.Decision(ctxB, actorB, id)
 		if err != nil || d.Revision != revision {
 			return endpoint.ErrInvalid
@@ -171,6 +184,43 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if _, err = b.Acknowledgment(ctx, decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatal("partial install acknowledged")
 	}
+	if _, _, err := b.Effective(ctx); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatal("partial install changed effective rule")
+	}
+	if _, err = dbB.ExecContext(ctx, `CREATE TRIGGER reject_install BEFORE INSERT ON endpoint_entries WHEN NEW.operation_id='installed:current' BEGIN SELECT RAISE(FAIL,'synthetic install failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err = b.Install(ctx, decision.OperationID, decision.Revision, chosen, verifier); err == nil {
+		t.Fatal("partial SQLite failure accepted")
+	}
+	if _, err = b.Acknowledgment(ctx, decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatal("failed transaction left receipt")
+	}
+	if _, _, err = b.Effective(ctx); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatal("failed transaction left effective state")
+	}
+	if _, err = dbB.ExecContext(ctx, `DROP TRIGGER reject_install`); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.Install(ctx, decision.OperationID, decision.Revision, chosen, verifier); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("wrong device installed scoped revision")
+	}
+	if _, err = service.Acknowledgment(ctxA, actorA, "B", decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatal("NAS has spurious acknowledgment")
+	}
+	verifyAck := func(ctx context.Context, actor authority.Actor, id, rev string) error {
+		if actor.Endpoint != "B" {
+			return authority.ErrUnauthorized
+		}
+		got, err := b.Acknowledgment(ctx, id)
+		if err != nil || got != rev {
+			return authority.ErrInvalid
+		}
+		return nil
+	}
+	if err = service.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision, verifyAck); err == nil {
+		t.Fatal("NAS accepted missing receipt")
+	}
 	if err = b.Install(ctx, decision.OperationID, decision.Revision, chosen, verifier); err != nil {
 		t.Fatal(err)
 	}
@@ -180,6 +230,26 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if _, err = a.Acknowledgment(ctx, decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatal("B install acknowledged A")
 	}
+	if err = service.Acknowledge(ctxA, actorB, decision.OperationID, decision.Revision, verifyAck); !errors.Is(err, authority.ErrUnauthorized) {
+		t.Fatal("forged acknowledgment accepted")
+	}
+	if err = service.Acknowledge(ctxB, actorB, decision.OperationID, "wrong-revision", verifyAck); err == nil {
+		t.Fatal("mismatched receipt accepted")
+	}
+	if err = service.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision, verifyAck); err != nil {
+		t.Fatal(err)
+	}
+	if err = service.Acknowledge(ctxB, actorB, decision.OperationID, decision.Revision, verifyAck); err != nil {
+		t.Fatal("identical receipt retry failed")
+	}
+	ack, err := service.Acknowledgment(ctxA, actorA, "B", decision.OperationID)
+	if err != nil || ack.Device != "B" || ack.DecisionID != decision.OperationID || ack.Revision != "R2" {
+		t.Fatal("NAS receipt mismatch")
+	}
+	if _, err = service.Acknowledgment(ctxB, actorB, "A", decision.OperationID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatal("B receipt applied to A")
+	}
+
 	if err = dbB.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -188,8 +258,60 @@ func TestTwoEndpointsDurableReconciliation(t *testing.T) {
 	if got, err := b.Acknowledgment(ctx, decision.OperationID); err != nil || got != "R2" {
 		t.Fatal("acknowledgment not durable")
 	}
+	revision, installed, err := b.Effective(ctx)
+	if err != nil || revision != "R2" || !reflect.DeepEqual(installed, chosen) {
+		t.Fatal("effective installed rule not durable")
+	}
+	previousBoot := b.Bootstrap()
+	if _, err = dbB.ExecContext(ctx, `UPDATE endpoint_meta SET version=99`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = endpoint.Open(ctx, dbB, "B", boot("B")); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("unknown local schema version accepted")
+	}
+	if _, err = dbB.ExecContext(ctx, `UPDATE endpoint_meta SET version=1`); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := endpoint.Open(ctx, dbB, "B", boot("B"))
+	if err != nil || reopened.Bootstrap() != previousBoot {
+		t.Fatal("invalid transition rewrote bootstrap")
+	}
+	revision, installed, err = reopened.Effective(ctx)
+	if err != nil || revision != "R2" || !reflect.DeepEqual(installed, chosen) {
+		t.Fatal("invalid transition changed installed revision")
+	}
+	service, err = authority.Open(ctx, pg, "owner", "A", "R1", initial, authority.NewPreviewVerifier(authority.SQLPreviewSource{}), auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restoredAck, err := service.Acknowledgment(ctxA, actorA, "B", decision.OperationID)
+	if err != nil || restoredAck.Revision != "R2" {
+		t.Fatal("NAS acknowledgment did not survive authority reopen")
+	}
 	history, err := service.Decision(ctxB, actorB, decision.OperationID)
 	if err != nil || history.BasisRevision != "R1" || history.OfferingSeal != seal {
 		t.Fatal("historical basis lost")
+	}
+}
+
+func TestReconciliationIndependentScopes(t *testing.T) {
+	a := endpoint.Entry{OperationID: "independent-A", OriginDevice: "A", Disclosure: "shared", Reach: "device-only", Root: "root-A", BaseRevision: "R1", BaseEpoch: 1, RoundChoice: "pause", Kind: "local-confirmed", Rule: preview.Rule{Root: "root-A", Action: "metadata-index", Origin: "A", Pending: &preview.Footprints{Known: true, BudgetDisjoint: true, Effects: []string{"effect-A"}, Writes: []string{"write-A"}, Targets: []string{"target-A"}}}}
+	b := a
+	b.OperationID = "independent-B"
+	b.OriginDevice = "B"
+	b.Root = "root-B"
+	b.Rule.Root = "root-B"
+	b.Rule.Pending = &preview.Footprints{Known: true, BudgetDisjoint: true, Effects: []string{"effect-B"}, Reads: []string{"read-B"}, Targets: []string{"target-B"}}
+	if endpoint.Reconcile(a, b) != "independent" {
+		t.Fatal("proved independent scopes held")
+	}
+	b.Rule.Pending.Reads = []string{"write-A"}
+	if endpoint.Reconcile(a, b) != "hold" {
+		t.Fatal("overlapping scopes continued")
+	}
+	b.Rule.Pending.Reads = []string{"read-B"}
+	b.Rule.Pending.Known = false
+	if endpoint.Reconcile(a, b) != "hold" {
+		t.Fatal("unknown scopes continued")
 	}
 }
