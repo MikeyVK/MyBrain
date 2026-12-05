@@ -13,6 +13,7 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/mikeyvk/mybrain/policy/app/authority"
+	"github.com/mikeyvk/mybrain/policy/go/preview"
 )
 
 func TestAuthorityConcurrentCAS(t *testing.T) {
@@ -51,13 +52,14 @@ func TestAuthorityConcurrentCAS(t *testing.T) {
 		}
 		return nil
 	}
-	a, err := authority.Open(ctx, db, "owner", "A", "R1", verify, auth)
+	initialRule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true}
+	a, err := authority.Open(ctx, db, "owner", "A", "R1", initialRule, verify, auth)
 	if err != nil {
 		t.Fatal(err)
 	}
 	actor := authority.Actor{Owner: "owner", Endpoint: "A"}
 	makeReq := func(id, revision string) authority.ConfirmRequest {
-		return authority.ConfirmRequest{Actor: actor, OperationID: id, ExpectedRevision: "R1", NewRevision: revision, ExpectedEpoch: 1, OfferingSeal: "sealed-12", PreviewFingerprint: "synthetic", Effects: "metadata-index", OwnerConfirmed: true}
+		return authority.ConfirmRequest{Actor: actor, OperationID: id, ExpectedRevision: "R1", NewRevision: revision, ExpectedEpoch: 1, OfferingSeal: "sealed-12", PreviewFingerprint: "synthetic", Effects: "metadata-index", OwnerConfirmed: true, NewRule: initialRule}
 	}
 	results := make(chan error, 2)
 	go func() { _, err := a.Confirm(ctx, makeReq("race-a", "R2")); results <- err }()

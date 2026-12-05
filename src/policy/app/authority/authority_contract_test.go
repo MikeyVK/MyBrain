@@ -51,7 +51,8 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 		}
 		return nil
 	}
-	a, err := authority.Open(ctx, db, "owner", "A", "R1", verify, authenticate)
+	initialRule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: &preview.Budget{Known: true, MaxCount: 1, MaxBytes: 12, RemainingCount: 1, RemainingBytes: 12}}
+	a, err := authority.Open(ctx, db, "owner", "A", "R1", initialRule, verify, authenticate)
 	if err != nil {
 		t.Fatalf("authority initialization failed: %v", err)
 	}
@@ -92,7 +93,7 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 	if err != nil || before != after {
 		t.Fatal("preview changed durable authority state")
 	}
-	first := authority.ConfirmRequest{Actor: actorA, OperationID: "op-1", ExpectedRevision: "R1", NewRevision: "R1-confirmed", ExpectedEpoch: 1, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r1", Effects: "metadata-index", OwnerConfirmed: true}
+	first := authority.ConfirmRequest{Actor: actorA, OperationID: "op-1", ExpectedRevision: "R1", NewRevision: "R1-confirmed", ExpectedEpoch: 1, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r1", Effects: "metadata-index", OwnerConfirmed: true, NewRule: initialRule}
 	invalid := first
 	invalid.OperationID = "invalid-preview"
 	invalid.PreviewFingerprint = "wrong"
@@ -123,6 +124,11 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 	if d1.BasisRevision != "R1" || d1.OfferingSeal != "sealed-12" || d1.Status != "confirmed-pending" {
 		t.Fatalf("incorrect initial decision: %+v", d1)
 	}
+	var storedRule string
+	expectedRule, _ := json.Marshal(first.NewRule)
+	if err = db.QueryRowContext(ctx, `SELECT rule_json FROM pol_preview_rules WHERE revision=$1`, "R1-confirmed").Scan(&storedRule); err != nil || storedRule != string(expectedRule) {
+		t.Fatalf("confirmed rule not durable: %v", err)
+	}
 	latest, err := a.Takeover(ctxB, authority.TakeoverRequest{Actor: actorB, OperationID: "takeover-1", TargetEndpoint: "B", ExpectedEpoch: 1, OwnerConfirmed: true})
 	if err != nil || latest.Epoch != 2 || latest.ActiveEndpoint != "B" {
 		t.Fatalf("takeover failed: %+v %v", latest, err)
@@ -132,11 +138,11 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 		t.Fatal("identical accepted retry changed after takeover")
 	}
 	changed := first
-	changed.Effects = "different"
+	changed.NewRule.Origin = "different"
 	if _, err = a.Confirm(ctxA, changed); !errors.Is(err, authority.ErrOperationReused) {
 		t.Fatalf("changed retry accepted: %v", err)
 	}
-	former := authority.ConfirmRequest{Actor: actorA, OperationID: "former", ExpectedRevision: latest.Revision, NewRevision: "R2", ExpectedEpoch: latest.Epoch, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r2", Effects: "metadata-index", OwnerConfirmed: true}
+	former := authority.ConfirmRequest{Actor: actorA, OperationID: "former", ExpectedRevision: latest.Revision, NewRevision: "R2", ExpectedEpoch: latest.Epoch, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r2", Effects: "metadata-index", OwnerConfirmed: true, NewRule: preview.Rule{Root: "root", Action: "metadata-index", Budget: budget, Groups: []preview.GroupRule{{Origin: "R2-allow", Allowed: true}, {Origin: "R2-hold", Allowed: false}}}}
 	if _, err = a.Confirm(ctxA, former); !errors.Is(err, authority.ErrUnauthorized) {
 		t.Fatalf("former administrator accepted: %v", err)
 	}

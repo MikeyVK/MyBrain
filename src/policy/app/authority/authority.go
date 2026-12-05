@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+
+	"github.com/mikeyvk/mybrain/policy/go/preview"
 )
 
 var (
@@ -25,6 +27,7 @@ type ConfirmRequest struct {
 	OperationID, ExpectedRevision, NewRevision, OfferingSeal, PreviewFingerprint, Effects string
 	ExpectedEpoch                                                                         int64
 	OwnerConfirmed                                                                        bool
+	NewRule                                                                               preview.Rule
 }
 type TakeoverRequest struct {
 	Actor                       Actor
@@ -49,8 +52,8 @@ type Authority struct {
 	authenticate Authenticator
 }
 
-func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, verify PreviewVerifier, authenticate Authenticator) (*Authority, error) {
-	if db == nil || verify == nil || authenticate == nil || owner == "" || endpoint == "" || revision == "" {
+func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, initialRule preview.Rule, verify PreviewVerifier, authenticate Authenticator) (*Authority, error) {
+	if db == nil || verify == nil || authenticate == nil || owner == "" || endpoint == "" || revision == "" || initialRule.Root == "" || initialRule.Action == "" {
 		return nil, ErrInvalid
 	}
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
@@ -69,8 +72,25 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ver
 			return nil, err
 		}
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_state(singleton,owner_id,active_endpoint,revision,epoch) VALUES(1,$1,$2,$3,1) ON CONFLICT(singleton) DO NOTHING`, owner, endpoint, revision); err != nil {
+	created, err := tx.ExecContext(ctx, `INSERT INTO pol_authority_state(singleton,owner_id,active_endpoint,revision,epoch) VALUES(1,$1,$2,$3,1) ON CONFLICT(singleton) DO NOTHING`, owner, endpoint, revision)
+	if err != nil {
 		return nil, err
+	}
+	count, err := created.RowsAffected()
+	if err != nil {
+		return nil, err
+	}
+	if count == 1 {
+		ruleJSON, err := encoded(initialRule)
+		if err != nil {
+			return nil, err
+		}
+		if len(ruleJSON) > 65536 {
+			return nil, ErrInvalid
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO pol_preview_rules(revision,schema_version,rule_json) VALUES($1,$2,$3)`, revision, "PolicyRule/1", ruleJSON); err != nil {
+			return nil, err
+		}
 	}
 	var storedOwner string
 	if err = tx.QueryRowContext(ctx, `SELECT owner_id FROM pol_authority_state WHERE singleton=1`).Scan(&storedOwner); err != nil {
@@ -148,7 +168,7 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (_ Decision
 	if err := a.authenticate(ctx, req.Actor); err != nil {
 		return Decision{}, ErrUnauthorized
 	}
-	if req.OperationID == "" || req.ExpectedRevision == "" || req.NewRevision == "" || req.OfferingSeal == "" || req.PreviewFingerprint == "" || req.Effects == "" || req.ExpectedEpoch < 1 || !req.OwnerConfirmed || req.Actor.Endpoint == "" {
+	if req.OperationID == "" || req.ExpectedRevision == "" || req.NewRevision == "" || req.OfferingSeal == "" || req.PreviewFingerprint == "" || req.Effects == "" || req.ExpectedEpoch < 1 || !req.OwnerConfirmed || req.Actor.Endpoint == "" || req.NewRevision == req.ExpectedRevision || req.NewRule.Root == "" || req.NewRule.Action != req.Effects {
 		return Decision{}, ErrInvalid
 	}
 	intent, err := encoded(req)
@@ -186,6 +206,24 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (_ Decision
 	}
 	if err = a.verify(ctx, tx, req); err != nil {
 		return Decision{}, err
+	}
+	ruleJSON, err := encoded(req.NewRule)
+	if err != nil {
+		return Decision{}, err
+	}
+	if len(ruleJSON) > 65536 {
+		return Decision{}, ErrInvalid
+	}
+	inserted, err := tx.ExecContext(ctx, `INSERT INTO pol_preview_rules(revision,schema_version,rule_json) VALUES($1,$2,$3) ON CONFLICT(revision) DO NOTHING`, req.NewRevision, "PolicyRule/1", ruleJSON)
+	if err != nil {
+		return Decision{}, err
+	}
+	insertedCount, err := inserted.RowsAffected()
+	if err != nil {
+		return Decision{}, err
+	}
+	if insertedCount != 1 {
+		return Decision{}, ErrStale
 	}
 	d := Decision{OperationID: req.OperationID, BasisRevision: state.Revision, Revision: req.NewRevision, OfferingSeal: req.OfferingSeal, PreviewFingerprint: req.PreviewFingerprint, Effects: req.Effects, Status: "confirmed-pending"}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_decisions(operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status) VALUES($1,$2,$3,$4,$5,$6,$7)`, d.OperationID, d.BasisRevision, d.Revision, d.OfferingSeal, d.PreviewFingerprint, d.Effects, d.Status); err != nil {
