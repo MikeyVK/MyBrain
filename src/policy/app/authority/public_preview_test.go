@@ -114,3 +114,83 @@ func TestPublicPreviewProvidesConfirmBasis(t *testing.T) {
 		t.Fatal("changed preview basis accepted")
 	}
 }
+
+func TestPublicPreviewRechecksSharedLedger(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("pgx", os.Getenv("MYBRAIN_TEST_PG_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	schema := "ledgerpreview_" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	if _, err = db.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	defer db.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
+	if _, err = db.ExecContext(ctx, "SET search_path TO "+schema); err != nil {
+		t.Fatal(err)
+	}
+	actor := authority.Actor{Owner: "owner", Endpoint: "A"}
+	authenticated := context.WithValue(ctx, principalKey{}, actor)
+	auth := func(ctx context.Context, a authority.Actor) error {
+		if ctx.Value(principalKey{}) != a {
+			return authority.ErrUnauthorized
+		}
+		return nil
+	}
+	rule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: &preview.Budget{Known: true, MaxCount: 1, MaxBytes: 12, RemainingCount: 1, RemainingBytes: 12}}
+	service, err := authority.Open(ctx, db, "owner", "A", "R1", rule, authority.NewPreviewVerifier(authority.SQLPreviewSource{}), auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer := authority.FrozenOffering{Offering: preview.Offering{Root: "root", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-01-01T00:00:00Z", Pages: []preview.Page{{Count: 1, Bytes: 12}}}, Members: []authority.FrozenMember{{ID: "member-1", Bytes: 12}}}
+	first, err := service.RegisterFrozen(authenticated, actor, offer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer.Members = []authority.FrozenMember{{ID: "member-2", Bytes: 12}}
+	second, err := service.RegisterFrozen(authenticated, actor, offer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = service.CreateGrant(authenticated, authority.GrantRequest{Actor: actor, ID: "shared-ledger", Root: "root", Action: "metadata-index", Target: "A", Epoch: 1, MaxCount: 2, MaxBytes: 24, OwnerConfirmed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]any{"Root": "root", "Action": "metadata-index", "TargetEndpoint": "A", "Seal": first, "RoundChoice": "pause", "GrantID": "shared-ledger", "ProposedRule": rule})
+	handler := service.PreviewHandler(func(*http.Request) (authority.Actor, error) { return actor, nil })
+	req := httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body)).WithContext(authenticated)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("public preview omitted shared ledger: %d", w.Code)
+	}
+	var result authority.PublicPreview
+	if err = json.Unmarshal(w.Body.Bytes(), &result); err != nil || result.Fingerprint == "" {
+		t.Fatal("ledger preview missing fingerprint")
+	}
+	if _, err = service.UseGrant(authenticated, actor, "shared-ledger", "charge-second", second); err != nil {
+		t.Fatal(err)
+	}
+	encoded, _ := json.Marshal(map[string]any{"GrantID": "shared-ledger"})
+	var confirm authority.ConfirmRequest
+	if err = json.Unmarshal(encoded, &confirm); err != nil {
+		t.Fatal(err)
+	}
+	confirm.Actor = actor
+	confirm.OperationID = "stale-ledger"
+	confirm.ExpectedRevision = result.BaseRevision
+	confirm.NewRevision = "R2"
+	confirm.ExpectedEpoch = result.AdminEpoch
+	confirm.OfferingSeal = first
+	confirm.PreviewFingerprint = result.Fingerprint
+	confirm.Effects = "metadata-index"
+	confirm.TargetEndpoint = "A"
+	confirm.RoundChoice = "pause"
+	confirm.NewRule = rule
+	confirm.OwnerConfirmed = true
+	if _, err = service.Confirm(authenticated, confirm); !errors.Is(err, authority.ErrReevaluate) {
+		t.Fatal("changed ledger accepted without reevaluation")
+	}
+}
