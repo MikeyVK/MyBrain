@@ -11,11 +11,31 @@ import (
 type Rule struct {
 	Root, Action, Origin string
 	Allowed              bool
+	Groups               []GroupRule
+	Exception            *GroupRule
+	Budget               *Budget
+	Pending              *Footprints
 }
+type GroupRule struct {
+	Origin  string
+	Allowed bool
+}
+type Budget struct {
+	Known                                              bool
+	MaxCount, MaxBytes, RemainingCount, RemainingBytes int
+}
+type Footprints struct {
+	Known                                               bool
+	Effects, Reads, Writes, Targets                     []string
+	OtherEffects, OtherReads, OtherWrites, OtherTargets []string
+}
+type Page struct{ Count, Bytes int }
 type Offering struct {
 	Root             string
 	Sealed, Complete bool
 	Count, Bytes     int
+	Fresh            bool
+	Pages            []Page
 }
 type request struct {
 	Root   string `json:"root"`

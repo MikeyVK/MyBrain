@@ -95,6 +95,9 @@ func TestPreviewDoesNotDiscloseForeignOffering(t *testing.T) {
 		}
 	}
 	mismatch := request(preview.Handler(rule, preview.Offering{Root: "root-b", Sealed: true, Complete: true, Count: 1, Bytes: 12}), "root-a")
+	if mismatch["decision"] != "hold" {
+		t.Fatalf("mismatched decision: %v", mismatch)
+	}
 	for _, key := range []string{"count", "bytes", "complete", "origin"} {
 		if _, ok := mismatch[key]; ok {
 			t.Errorf("mismatched inventory disclosed %s: %v", key, mismatch)
@@ -104,4 +107,61 @@ func TestPreviewDoesNotDiscloseForeignOffering(t *testing.T) {
 	if incomplete["decision"] != "hold" || incomplete["count"] != float64(1) || incomplete["bytes"] != float64(12) || incomplete["complete"] != false {
 		t.Errorf("in-scope incomplete: %v", incomplete)
 	}
+}
+
+func TestWholeOfferingAndRuleProvenance(t *testing.T) {
+	base := preview.Rule{Root: "root-a", Action: "metadata-index", Origin: "group-a", Allowed: true, Budget: &preview.Budget{Known: true, MaxCount: 2, MaxBytes: 12, RemainingCount: 2, RemainingBytes: 12}}
+	offer := preview.Offering{Root: "root-a", Sealed: true, Complete: true, Fresh: true, Count: 2, Bytes: 12, Pages: []preview.Page{{Count: 1, Bytes: 5}, {Count: 1, Bytes: 7}}}
+	call := func(rule preview.Rule, value preview.Offering) map[string]any {
+		t.Helper()
+		before, _ := json.Marshal([]any{rule, value})
+		body, _ := json.Marshal(map[string]any{"root": "root-a", "action": "metadata-index"})
+		h := preview.Handler(rule, value)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body)))
+		var got map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		after, _ := json.Marshal([]any{rule, value})
+		if !bytes.Equal(before, after) {
+			t.Fatal("preview mutated input")
+		}
+		return got
+	}
+	want := func(got map[string]any, decision, origin string) {
+		t.Helper()
+		value, _ := got["origin"].(string)
+		if got["decision"] != decision || value != origin {
+			t.Fatalf("got %v want %s/%s", got, decision, origin)
+		}
+	}
+	groups := base
+	groups.Groups = []preview.GroupRule{{Origin: "group-a", Allowed: true}, {Origin: "group-b", Allowed: false}}
+	want(call(groups, offer), "require-owner", "")
+	exception := groups
+	exception.Exception = &preview.GroupRule{Origin: "device-a", Allowed: true}
+	want(call(exception, offer), "permit", "device-a")
+	overflow := offer
+	overflow.Pages = []preview.Page{{Count: 1, Bytes: 6}, {Count: 1, Bytes: 7}}
+	overflow.Bytes = 13
+	want(call(base, overflow), "hold", "")
+	missing := offer
+	missing.Fresh = false
+	want(call(base, missing), "hold", "")
+	unknown := base
+	unknown.Budget = &preview.Budget{}
+	want(call(unknown, offer), "hold", "")
+	exhausted := base
+	exhausted.Budget = &preview.Budget{Known: true, MaxCount: 2, MaxBytes: 12, RemainingCount: 1, RemainingBytes: 12}
+	want(call(exhausted, offer), "hold", "")
+	pending := base
+	pending.Pending = &preview.Footprints{Known: false}
+	want(call(pending, offer), "hold", "")
+	pending.Pending = &preview.Footprints{Known: true, Writes: []string{"x"}, OtherReads: []string{"x"}}
+	want(call(pending, offer), "hold", "")
+	pending.Pending = &preview.Footprints{Known: true, Writes: []string{"x"}, OtherReads: []string{"y"}, Targets: []string{"a"}, OtherTargets: []string{"b"}, Effects: []string{"x"}, OtherEffects: []string{"y"}}
+	want(call(pending, offer), "permit", "group-a")
+	want(call(base, offer), "permit", "group-a")
+	want(call(base, offer), "permit", "group-a")
 }
