@@ -1,0 +1,7 @@
+{
+  "$comment": "pgmcp:v1 id=json_schema pv=1.0.0 pf=BWf8UeUmziBUBY7b sf=-oVZuNta7_OKMiw4",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WebCapabilities/1",
+  "description": "Pure capability wire shape. An authenticated delivery origin is supplied independently by the process composition root.",
+  "oneOf": [{"additionalProperties": false, "properties": {"actions": {"items": {"enum": ["search", "folder_history", "list_versions", "read_version", "submit_file", "policy_preview", "policy_confirm", "register_reference", "resolve_conflict"]}, "maxItems": 9, "type": "array", "uniqueItems": true}, "mode": {"const": "nas_online"}, "origin_family": {"const": "https_same_origin"}, "schema_version": {"const": "WebCapabilities/1"}}, "required": ["schema_version", "mode", "origin_family", "actions"], "type": "object"}, {"additionalProperties": false, "properties": {"actions": {"items": {"enum": ["onboarding", "local_preview", "local_draft", "local_control"]}, "maxItems": 4, "type": "array", "uniqueItems": true}, "mode": {"const": "local_agent"}, "origin_family": {"const": "loopback_same_origin"}, "schema_version": {"const": "WebCapabilities/1"}}, "required": ["schema_version", "mode", "origin_family", "actions"], "type": "object"}]
+}

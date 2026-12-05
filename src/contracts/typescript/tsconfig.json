@@ -1,0 +1,14 @@
+{
+  "$comment": "pgmcp:v1 id=typescript_project pv=1.1.0 pf=lUoPgt725VGwYsm3 sf=-oVZuNta7_OKMiw4",
+  "compilerOptions": {
+    "allowJs": true
+  },
+  "files": [
+    "json-profile.mts",
+    "neutral.mts",
+    "shape.mts",
+    "startup.mts",
+    "storage.mts",
+    "wire.mts"
+  ]
+}
