@@ -1,0 +1,26 @@
+{
+  "schema_version": "2.0.0",
+  "branch": "epic/22-owner-operations-and-release-qualification",
+  "parent_branch": "main",
+  "issue_number": 22,
+  "workflow_name": "epic",
+  "current_phase": "research",
+  "current_cycle": null,
+  "last_cycle": null,
+  "cycle_history": [],
+  "required_phases": [
+    "research",
+    "planning",
+    "design",
+    "coordination",
+    "documentation",
+    "ready"
+  ],
+  "execution_mode": "interactive",
+  "skip_reason": null,
+  "issue_title": "OPS \u2014 Owner operations and release qualification",
+  "created_at": "2026-12-05T16:26:09.635928+00:00",
+  "transitions": [],
+  "reconstructed": false,
+  "current_sub_phase": null
+}

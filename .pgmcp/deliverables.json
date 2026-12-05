@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "projects": {
+    "22": {
+      "issue_title": "OPS \u2014 Owner operations and release qualification",
+      "workflow_name": "epic",
+      "execution_mode": "interactive",
+      "required_phases": [
+        "research",
+        "planning",
+        "design",
+        "coordination",
+        "documentation",
+        "ready"
+      ],
+      "skip_reason": null,
+      "parent_branch": "main",
+      "created_at": "2026-12-05T16:26:09.623353+00:00"
+    }
+  }
+}
