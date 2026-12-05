@@ -178,6 +178,8 @@ func TestWholeOfferingAndRuleProvenance(t *testing.T) {
 	pending.Pending = &preview.Footprints{Known: true, Writes: []string{"x"}, OtherReads: []string{"x"}}
 	want(call(pending, offer), "hold", "")
 	pending.Pending = &preview.Footprints{Known: true, Writes: []string{"x"}, OtherReads: []string{"y"}, Targets: []string{"a"}, OtherTargets: []string{"b"}, Effects: []string{"x"}, OtherEffects: []string{"y"}}
+	want(call(pending, offer), "hold", "")
+	pending.Pending.BudgetDisjoint = true
 	want(call(pending, offer), "permit", "group-a")
 	want(call(base, offer), "permit", "group-a")
 	want(call(base, offer), "permit", "group-a")

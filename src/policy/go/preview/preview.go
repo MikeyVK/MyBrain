@@ -27,7 +27,7 @@ type Budget struct {
 	MaxCount, MaxBytes, RemainingCount, RemainingBytes int
 }
 type Footprints struct {
-	Known                                               bool
+	Known, BudgetDisjoint                               bool
 	Effects, Reads, Writes, Targets                     []string
 	OtherEffects, OtherReads, OtherWrites, OtherTargets []string
 }
@@ -173,7 +173,7 @@ func independent(p *Footprints) bool {
 	if p == nil {
 		return true
 	}
-	if !p.Known {
+	if !p.Known || !p.BudgetDisjoint {
 		return false
 	}
 	return !intersects(p.Effects, p.OtherEffects) && !intersects(p.Targets, p.OtherTargets) && !intersects(p.Writes, p.OtherWrites) && !intersects(p.Writes, p.OtherReads) && !intersects(p.Reads, p.OtherWrites)
