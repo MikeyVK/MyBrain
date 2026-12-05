@@ -138,7 +138,12 @@ func TestWholeOfferingAndRuleProvenance(t *testing.T) {
 	}
 	groups := base
 	groups.Groups = []preview.GroupRule{{Origin: "group-a", Allowed: true}, {Origin: "group-b", Allowed: false}}
-	want(call(groups, offer), "require-owner", "")
+	conflict := call(groups, offer)
+	want(conflict, "require-owner", "")
+	conflictOrigins, ok := conflict["origins"].([]any)
+	if !ok || len(conflictOrigins) != 2 || conflictOrigins[0] != "group-a" || conflictOrigins[1] != "group-b" {
+		t.Fatalf("conflicting group origins: %v", conflict)
+	}
 	compatible := base
 	compatible.Groups = []preview.GroupRule{{Origin: "group-b", Allowed: true}, {Origin: "group-a", Allowed: true}}
 	got := call(compatible, offer)

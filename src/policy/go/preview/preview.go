@@ -89,7 +89,7 @@ func Handler(rule Rule, offering Offering) http.Handler {
 			decision, origin := chooseRule(rule)
 			out.Decision = decision
 			out.Origin = origin
-			if origin != "" {
+			if origin != "" || decision == "require-owner" {
 				out.Origins = ruleOrigins(rule)
 			}
 		}
