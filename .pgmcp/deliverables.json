@@ -16,6 +16,23 @@
       "skip_reason": null,
       "parent_branch": "main",
       "created_at": "2026-12-05T16:26:09.623353+00:00"
+    },
+    "38": {
+      "issue_title": "OPS-01 \u2014 Admit reproducible owner-controlled builds and runtime",
+      "workflow_name": "feature",
+      "execution_mode": "interactive",
+      "required_phases": [
+        "research",
+        "design",
+        "planning",
+        "implementation",
+        "validation",
+        "documentation",
+        "ready"
+      ],
+      "skip_reason": null,
+      "parent_branch": "epic/22-owner-operations-and-release-qualification",
+      "created_at": "2026-12-05T16:31:12.199512+00:00"
     }
   }
 }
