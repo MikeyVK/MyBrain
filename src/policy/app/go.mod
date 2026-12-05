@@ -5,6 +5,7 @@ module github.com/mikeyvk/mybrain/policy/app
 go 1.27.4
 
 require (
+	github.com/mikeyvk/mybrain/contracts/go v0.0.0
 	github.com/mikeyvk/mybrain/policy/go v0.0.0
 	github.com/jackc/pgx/v5 v5.13.0
 	modernc.org/sqlite v1.64.0
@@ -27,3 +28,5 @@ require (
 )
 
 replace github.com/mikeyvk/mybrain/policy/go => ../go
+
+replace github.com/mikeyvk/mybrain/contracts/go => ../../../tmp/issue28-public-checkout/src/contracts/go
