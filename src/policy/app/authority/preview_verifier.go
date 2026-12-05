@@ -20,6 +20,7 @@ type EvidenceSource interface {
 }
 
 type PreviewInput struct {
+	Actor         Actor
 	Revision      string
 	Epoch         int64
 	Seal, Effects string
@@ -50,7 +51,7 @@ func (r *responseCapture) Write(data []byte) (int, error) {
 
 // EvaluatePreview is pure: it calls the same public preview implementation and hashes its complete basis.
 func EvaluatePreview(input PreviewInput) (PreviewResult, error) {
-	if input.Revision == "" || input.Epoch < 1 || input.Seal == "" || input.Effects == "" || input.Rule.Root == "" || input.Rule.Root != input.Offering.Root || input.Rule.Action != input.Effects || input.ProposedRule.Root != input.Rule.Root || input.ProposedRule.Action != input.Effects {
+	if input.Actor.Owner == "" || input.Actor.Endpoint == "" || input.Revision == "" || input.Epoch < 1 || input.Seal == "" || input.Effects == "" || input.Rule.Root == "" || input.Rule.Root != input.Offering.Root || input.Rule.Action != input.Effects || input.ProposedRule.Root != input.Rule.Root || input.ProposedRule.Action != input.Effects {
 		return PreviewResult{}, ErrInvalid
 	}
 	body, err := json.Marshal(struct {
@@ -92,7 +93,7 @@ func NewPreviewVerifier(source EvidenceSource) PreviewVerifier {
 		if err != nil {
 			return ErrReevaluate
 		}
-		result, err := EvaluatePreview(PreviewInput{Revision: req.ExpectedRevision, Epoch: req.ExpectedEpoch, Seal: req.OfferingSeal, Effects: req.Effects, Rule: rule, ProposedRule: req.NewRule, Offering: offer})
+		result, err := EvaluatePreview(PreviewInput{Actor: req.Actor, Revision: req.ExpectedRevision, Epoch: req.ExpectedEpoch, Seal: req.OfferingSeal, Effects: req.Effects, Rule: rule, ProposedRule: req.NewRule, Offering: offer})
 		if err != nil || (result.Decision != "permit" && result.Decision != "require-owner") || result.Fingerprint != req.PreviewFingerprint {
 			return ErrReevaluate
 		}

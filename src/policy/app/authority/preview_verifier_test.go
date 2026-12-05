@@ -65,7 +65,7 @@ func TestAuthorityTrustedPreviewRevalidation(t *testing.T) {
 	}
 	newRule := rule
 	newRule.Origin = "R3"
-	input := authority.PreviewInput{Revision: current.Revision, Epoch: current.Epoch, Seal: seal, Effects: "metadata-index", Rule: rule, ProposedRule: newRule, Offering: offer}
+	input := authority.PreviewInput{Actor: actor, Revision: current.Revision, Epoch: current.Epoch, Seal: seal, Effects: "metadata-index", Rule: rule, ProposedRule: newRule, Offering: offer}
 	result, err := authority.EvaluatePreview(input)
 	if err != nil || result.Decision != "permit" || result.Origin != "R2" {
 		t.Fatalf("preview failed: %+v %v", result, err)
