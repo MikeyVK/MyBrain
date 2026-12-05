@@ -2,8 +2,10 @@
 
 # OPS-01 research — Windows build inputs and offline startup
 
-**Status:** Research evidence for independent review  
-**Version:** 1.0  
+**Status:** Research evidence for independent review
+
+**Version:** 1.0
+
 **Last Updated:** 2026-12-05
 
 ## Purpose
