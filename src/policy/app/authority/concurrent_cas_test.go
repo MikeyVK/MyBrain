@@ -59,7 +59,7 @@ func TestAuthorityConcurrentCAS(t *testing.T) {
 	}
 	actor := authority.Actor{Owner: "owner", Endpoint: "A"}
 	makeReq := func(id, revision string) authority.ConfirmRequest {
-		return authority.ConfirmRequest{Actor: actor, OperationID: id, ExpectedRevision: "R1", NewRevision: revision, ExpectedEpoch: 1, OfferingSeal: "sealed-12", PreviewFingerprint: "synthetic", Effects: "metadata-index", OwnerConfirmed: true, NewRule: initialRule}
+		return authority.ConfirmRequest{Actor: actor, OperationID: id, ExpectedRevision: "R1", NewRevision: revision, ExpectedEpoch: 1, OfferingSeal: "sealed-12", PreviewFingerprint: "synthetic", Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "frozen", NewRule: initialRule}
 	}
 	results := make(chan error, 2)
 	go func() { _, err := a.Confirm(ctx, makeReq("race-a", "R2")); results <- err }()

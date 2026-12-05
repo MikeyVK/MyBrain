@@ -64,7 +64,7 @@ func TestAuthorityP40History(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	one := authority.PreviewInput{Actor: actor, Revision: "R1", Epoch: 1, Seal: seal, Effects: "metadata-index", Rule: r1, ProposedRule: r2, Offering: offer}
+	one := authority.PreviewInput{Actor: actor, Revision: "R1", Epoch: 1, Seal: seal, Effects: "metadata-index", RoundChoice: "frozen", Rule: r1, ProposedRule: r2, Offering: offer}
 	p1, err := authority.EvaluatePreview(one)
 	if err != nil || p1.Decision != "permit" || p1.Origin != "R1" {
 		t.Fatalf("R1 preview failed: %+v %v", p1, err)
@@ -79,7 +79,7 @@ func TestAuthorityP40History(t *testing.T) {
 	if err != nil || unchanged != before {
 		t.Fatal("R1 preview changed authority state")
 	}
-	req := authority.ConfirmRequest{Actor: actor, OperationID: "P40-D1", ExpectedRevision: "R1", NewRevision: "R2", ExpectedEpoch: 1, OfferingSeal: seal, PreviewFingerprint: p1.Fingerprint, Effects: "metadata-index", OwnerConfirmed: true, NewRule: r2}
+	req := authority.ConfirmRequest{Actor: actor, OperationID: "P40-D1", ExpectedRevision: "R1", NewRevision: "R2", ExpectedEpoch: 1, OfferingSeal: seal, PreviewFingerprint: p1.Fingerprint, Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "frozen", NewRule: r2}
 	d1, err := a.Confirm(authenticated, req)
 	if err != nil || d1.BasisRevision != "R1" || d1.OfferingSeal != seal || d1.Status != "confirmed-pending" {
 		t.Fatalf("D1 confirmation failed: %+v %v", d1, err)
@@ -88,7 +88,7 @@ func TestAuthorityP40History(t *testing.T) {
 	if err != nil || current.Revision != "R2" {
 		t.Fatal("R2 was not current")
 	}
-	two := authority.PreviewInput{Actor: actor, Revision: "R2", Epoch: 1, Seal: seal, Effects: "metadata-index", Rule: r2, ProposedRule: r2, Offering: offer}
+	two := authority.PreviewInput{Actor: actor, Revision: "R2", Epoch: 1, Seal: seal, Effects: "metadata-index", RoundChoice: "frozen", Rule: r2, ProposedRule: r2, Offering: offer}
 	p2, err := authority.EvaluatePreview(two)
 	if err != nil || p2.Decision != "require-owner" || len(p2.Origins) != 2 || p2.Origins[0] != "R2-allow" || p2.Origins[1] != "R2-hold" {
 		t.Fatalf("R2 preview failed: %+v %v", p2, err)

@@ -65,17 +65,23 @@ func TestAuthorityTrustedPreviewRevalidation(t *testing.T) {
 	}
 	newRule := rule
 	newRule.Origin = "R3"
-	input := authority.PreviewInput{Actor: actor, Revision: current.Revision, Epoch: current.Epoch, Seal: seal, Effects: "metadata-index", Rule: rule, ProposedRule: newRule, Offering: offer}
+	input := authority.PreviewInput{Actor: actor, Revision: current.Revision, Epoch: current.Epoch, Seal: seal, Effects: "metadata-index", RoundChoice: "frozen", Rule: rule, ProposedRule: newRule, Offering: offer}
 	result, err := authority.EvaluatePreview(input)
 	if err != nil || result.Decision != "permit" || result.Origin != "R2" {
 		t.Fatalf("preview failed: %+v %v", result, err)
 	}
-	req := authority.ConfirmRequest{Actor: actor, OperationID: "real-preview", ExpectedRevision: current.Revision, NewRevision: "R3", ExpectedEpoch: current.Epoch, OfferingSeal: input.Seal, PreviewFingerprint: result.Fingerprint, Effects: input.Effects, OwnerConfirmed: true, NewRule: newRule}
+	req := authority.ConfirmRequest{Actor: actor, OperationID: "real-preview", ExpectedRevision: current.Revision, NewRevision: "R3", ExpectedEpoch: current.Epoch, OfferingSeal: input.Seal, PreviewFingerprint: result.Fingerprint, Effects: input.Effects, OwnerConfirmed: true, RoundChoice: "frozen", NewRule: newRule}
 	forged := req
 	forged.OperationID = "changed-proposed-rule"
 	forged.NewRule.Origin = "tampered"
 	if _, err = a.Confirm(authenticated, forged); !errors.Is(err, authority.ErrReevaluate) {
 		t.Fatalf("changed proposed rule accepted: %v", err)
+	}
+	forgedRound := req
+	forgedRound.OperationID = "changed-round"
+	forgedRound.RoundChoice = "pause"
+	if _, err = a.Confirm(authenticated, forgedRound); !errors.Is(err, authority.ErrReevaluate) {
+		t.Fatalf("changed round choice accepted: %v", err)
 	}
 	changed := offer
 	changed.ObservedAt = "2026-01-02T00:00:00Z"

@@ -28,6 +28,7 @@ type ConfirmRequest struct {
 	ExpectedEpoch                                                                         int64
 	OwnerConfirmed                                                                        bool
 	NewRule                                                                               preview.Rule
+	RoundChoice                                                                           string
 }
 type TakeoverRequest struct {
 	Actor                       Actor
@@ -35,7 +36,7 @@ type TakeoverRequest struct {
 	ExpectedEpoch               int64
 	OwnerConfirmed              bool
 }
-type Decision struct{ OperationID, BasisRevision, Revision, OfferingSeal, PreviewFingerprint, Effects, Status string }
+type Decision struct{ OperationID, BasisRevision, Revision, OfferingSeal, PreviewFingerprint, Effects, Status, RoundChoice string }
 type Snapshot struct {
 	Owner, ActiveEndpoint, Revision string
 	Epoch                           int64
@@ -66,7 +67,7 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ini
 		`CREATE TABLE IF NOT EXISTS pol_authority_operations (operation_id TEXT PRIMARY KEY, kind TEXT NOT NULL, intent TEXT NOT NULL, outcome TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_preview_rules (revision TEXT PRIMARY KEY, schema_version TEXT NOT NULL, rule_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_preview_offerings (seal TEXT PRIMARY KEY, schema_version TEXT NOT NULL, offering_json TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS pol_authority_decisions (operation_id TEXT PRIMARY KEY, basis_revision TEXT NOT NULL, revision TEXT NOT NULL, offering_seal TEXT NOT NULL, preview_fingerprint TEXT NOT NULL, effects TEXT NOT NULL, status TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS pol_authority_decisions (operation_id TEXT PRIMARY KEY, basis_revision TEXT NOT NULL, revision TEXT NOT NULL, offering_seal TEXT NOT NULL, preview_fingerprint TEXT NOT NULL, effects TEXT NOT NULL, status TEXT NOT NULL, round_choice TEXT NOT NULL)`,
 	} {
 		if _, err = tx.ExecContext(ctx, query); err != nil {
 			return nil, err
@@ -144,6 +145,10 @@ func classifyConflict(err error) error {
 	return err
 }
 
+func validRound(choice string) bool {
+	return choice == "pause" || choice == "frozen" || choice == "restart"
+}
+
 func begin(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 	return db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
 }
@@ -168,7 +173,7 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (_ Decision
 	if err := a.authenticate(ctx, req.Actor); err != nil {
 		return Decision{}, ErrUnauthorized
 	}
-	if req.OperationID == "" || req.ExpectedRevision == "" || req.NewRevision == "" || req.OfferingSeal == "" || req.PreviewFingerprint == "" || req.Effects == "" || req.ExpectedEpoch < 1 || !req.OwnerConfirmed || req.Actor.Endpoint == "" || req.NewRevision == req.ExpectedRevision || req.NewRule.Root == "" || req.NewRule.Action != req.Effects {
+	if req.OperationID == "" || req.ExpectedRevision == "" || req.NewRevision == "" || req.OfferingSeal == "" || req.PreviewFingerprint == "" || req.Effects == "" || req.ExpectedEpoch < 1 || !req.OwnerConfirmed || req.Actor.Endpoint == "" || req.NewRevision == req.ExpectedRevision || req.NewRule.Root == "" || req.NewRule.Action != req.Effects || !validRound(req.RoundChoice) {
 		return Decision{}, ErrInvalid
 	}
 	intent, err := encoded(req)
@@ -225,8 +230,8 @@ func (a *Authority) Confirm(ctx context.Context, req ConfirmRequest) (_ Decision
 	if insertedCount != 1 {
 		return Decision{}, ErrStale
 	}
-	d := Decision{OperationID: req.OperationID, BasisRevision: state.Revision, Revision: req.NewRevision, OfferingSeal: req.OfferingSeal, PreviewFingerprint: req.PreviewFingerprint, Effects: req.Effects, Status: "confirmed-pending"}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_decisions(operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status) VALUES($1,$2,$3,$4,$5,$6,$7)`, d.OperationID, d.BasisRevision, d.Revision, d.OfferingSeal, d.PreviewFingerprint, d.Effects, d.Status); err != nil {
+	d := Decision{OperationID: req.OperationID, BasisRevision: state.Revision, Revision: req.NewRevision, OfferingSeal: req.OfferingSeal, PreviewFingerprint: req.PreviewFingerprint, Effects: req.Effects, Status: "confirmed-pending", RoundChoice: req.RoundChoice}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO pol_authority_decisions(operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status,round_choice) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, d.OperationID, d.BasisRevision, d.Revision, d.OfferingSeal, d.PreviewFingerprint, d.Effects, d.Status, d.RoundChoice); err != nil {
 		return Decision{}, err
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE pol_authority_state SET revision=$1 WHERE singleton=1 AND revision=$2 AND epoch=$3 AND active_endpoint=$4`, req.NewRevision, req.ExpectedRevision, req.ExpectedEpoch, req.Actor.Endpoint)
@@ -317,6 +322,6 @@ func (a *Authority) Decision(ctx context.Context, actor Actor, id string) (Decis
 		return Decision{}, err
 	}
 	var d Decision
-	err := a.db.QueryRowContext(ctx, `SELECT operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status FROM pol_authority_decisions WHERE operation_id=$1`, id).Scan(&d.OperationID, &d.BasisRevision, &d.Revision, &d.OfferingSeal, &d.PreviewFingerprint, &d.Effects, &d.Status)
+	err := a.db.QueryRowContext(ctx, `SELECT operation_id,basis_revision,revision,offering_seal,preview_fingerprint,effects,status,round_choice FROM pol_authority_decisions WHERE operation_id=$1`, id).Scan(&d.OperationID, &d.BasisRevision, &d.Revision, &d.OfferingSeal, &d.PreviewFingerprint, &d.Effects, &d.Status, &d.RoundChoice)
 	return d, err
 }

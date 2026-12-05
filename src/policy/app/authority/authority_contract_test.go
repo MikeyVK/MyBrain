@@ -93,7 +93,7 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 	if err != nil || before != after {
 		t.Fatal("preview changed durable authority state")
 	}
-	first := authority.ConfirmRequest{Actor: actorA, OperationID: "op-1", ExpectedRevision: "R1", NewRevision: "R1-confirmed", ExpectedEpoch: 1, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r1", Effects: "metadata-index", OwnerConfirmed: true, NewRule: initialRule}
+	first := authority.ConfirmRequest{Actor: actorA, OperationID: "op-1", ExpectedRevision: "R1", NewRevision: "R1-confirmed", ExpectedEpoch: 1, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r1", Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "frozen", NewRule: initialRule}
 	invalid := first
 	invalid.OperationID = "invalid-preview"
 	invalid.PreviewFingerprint = "wrong"
@@ -117,12 +117,21 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 	if _, err = a.Confirm(ctxB, first); !errors.Is(err, authority.ErrUnauthorized) {
 		t.Fatalf("forged endpoint identity accepted: %v", err)
 	}
+	missingChoice := first
+	missingChoice.OperationID = "missing-choice"
+	missingChoice.RoundChoice = ""
+	if _, err = a.Confirm(ctxA, missingChoice); !errors.Is(err, authority.ErrInvalid) {
+		t.Fatalf("missing round choice accepted: %v", err)
+	}
 	d1, err := a.Confirm(ctxA, first)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if d1.BasisRevision != "R1" || d1.OfferingSeal != "sealed-12" || d1.Status != "confirmed-pending" {
 		t.Fatalf("incorrect initial decision: %+v", d1)
+	}
+	if d1.RoundChoice != "frozen" {
+		t.Fatalf("round choice was not retained: %+v", d1)
 	}
 	var storedRule string
 	expectedRule, _ := json.Marshal(first.NewRule)
@@ -142,7 +151,12 @@ func TestAuthorityCASAndHistory(t *testing.T) {
 	if _, err = a.Confirm(ctxA, changed); !errors.Is(err, authority.ErrOperationReused) {
 		t.Fatalf("changed retry accepted: %v", err)
 	}
-	former := authority.ConfirmRequest{Actor: actorA, OperationID: "former", ExpectedRevision: latest.Revision, NewRevision: "R2", ExpectedEpoch: latest.Epoch, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r2", Effects: "metadata-index", OwnerConfirmed: true, NewRule: preview.Rule{Root: "root", Action: "metadata-index", Budget: budget, Groups: []preview.GroupRule{{Origin: "R2-allow", Allowed: true}, {Origin: "R2-hold", Allowed: false}}}}
+	changedChoice := first
+	changedChoice.RoundChoice = "pause"
+	if _, err = a.Confirm(ctxA, changedChoice); !errors.Is(err, authority.ErrOperationReused) {
+		t.Fatalf("changed round retry accepted: %v", err)
+	}
+	former := authority.ConfirmRequest{Actor: actorA, OperationID: "former", ExpectedRevision: latest.Revision, NewRevision: "R2", ExpectedEpoch: latest.Epoch, OfferingSeal: "sealed-12", PreviewFingerprint: "fp-r2", Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "frozen", NewRule: preview.Rule{Root: "root", Action: "metadata-index", Budget: budget, Groups: []preview.GroupRule{{Origin: "R2-allow", Allowed: true}, {Origin: "R2-hold", Allowed: false}}}}
 	if _, err = a.Confirm(ctxA, former); !errors.Is(err, authority.ErrUnauthorized) {
 		t.Fatalf("former administrator accepted: %v", err)
 	}
