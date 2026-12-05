@@ -208,3 +208,25 @@ func TestEndpointReloadSubprocess(t *testing.T) {
 		}
 	}
 }
+
+func TestInstallationRejectsCallerChosenVerifier(t *testing.T) {
+	ctx := context.Background()
+	dir := os.Getenv("MYBRAIN_TEST_SQLITE_DIR")
+	if dir == "" {
+		t.Fatal("synthetic SQLite scratch missing")
+	}
+	raw := []byte(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"paired","nas_authority":{"incarnation":"00000000-0000-4000-8000-000000000021","origin":"https://nas.example.invalid"},"trust":{"kind":"pin","certificate_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"device_credential_ref":"device-A"}}`)
+	db, err := sql.Open("sqlite", filepath.Join(dir, "forged-verifier.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	d, err := endpoint.Open(ctx, db, "A", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "forged", Allowed: true}
+	if err = d.Install(ctx, "unconfirmed", "R-fake", rule, func(context.Context, string, string, string, preview.Rule) error { return nil }); err == nil {
+		t.Fatal("caller forged installation verifier")
+	}
+}
