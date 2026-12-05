@@ -4,7 +4,7 @@
   "parent_branch": "epic/19-policy-decisions-and-file-transfer",
   "issue_number": 28,
   "workflow_name": "feature",
-  "current_phase": "research",
+  "current_phase": "design",
   "current_cycle": null,
   "last_cycle": null,
   "cycle_history": [],
@@ -21,7 +21,16 @@
   "skip_reason": null,
   "issue_title": "POL-01 \u2014 Evaluate scoped policy and reconcile offline administration",
   "created_at": "2026-12-05T16:29:51.802331+00:00",
-  "transitions": [],
+  "transitions": [
+    {
+      "from_phase": "research",
+      "to_phase": "design",
+      "timestamp": "2026-12-05T16:52:06.472469+00:00",
+      "human_approval_message": null,
+      "forced": false,
+      "skip_reason": null
+    }
+  ],
   "reconstructed": false,
   "current_sub_phase": null
 }
