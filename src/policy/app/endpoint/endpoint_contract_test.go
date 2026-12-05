@@ -230,3 +230,54 @@ func TestInstallationRequiresManagedComposition(t *testing.T) {
 		t.Fatal("unmanaged endpoint accepted installation")
 	}
 }
+
+func TestDelayedOlderInstallationCannotReplaceNewer(t *testing.T) {
+	ctx := context.Background()
+	dir := os.Getenv("MYBRAIN_TEST_SQLITE_DIR")
+	if dir == "" {
+		t.Fatal("synthetic SQLite scratch missing")
+	}
+	raw := []byte(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"paired","nas_authority":{"incarnation":"00000000-0000-4000-8000-000000000021","origin":"https://nas.example.invalid"},"trust":{"kind":"pin","certificate_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"device_credential_ref":"device-A"}}`)
+	db, err := sql.Open("sqlite", filepath.Join(dir, "delayed-installs.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	verify := func(ctx context.Context, device, id, revision string, rule preview.Rule) error {
+		if revision == "R2" {
+			close(entered)
+			<-release
+		}
+		return nil
+	}
+	d, err := endpoint.OpenManaged(ctx, db, "A", raw, verify)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R2", Allowed: true}
+	newer := old
+	newer.Origin = "R3"
+	oldResult := make(chan error, 1)
+	go func() { oldResult <- d.Install(ctx, "decision-R2", "R2", old) }()
+	<-entered
+	if err = d.Install(ctx, "decision-R3", "R3", newer); err != nil {
+		close(release)
+		t.Fatal(err)
+	}
+	close(release)
+	if err = <-oldResult; err == nil {
+		t.Error("delayed older installation was accepted")
+	}
+	rev, rule, err := d.Effective(ctx)
+	if err != nil || rev != "R3" || rule.Origin != "R3" {
+		t.Error("older installation replaced newer effective revision")
+	}
+	if _, err = d.Acknowledgment(ctx, "decision-R2"); !errors.Is(err, sql.ErrNoRows) {
+		t.Error("stale install created receipt")
+	}
+	if ack, err := d.Acknowledgment(ctx, "decision-R3"); err != nil || ack != "R3" {
+		t.Error("newer receipt lost")
+	}
+}

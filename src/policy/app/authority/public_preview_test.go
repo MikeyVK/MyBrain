@@ -6,7 +6,9 @@ package authority_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -247,5 +249,96 @@ func TestTargetedLegacyOfferingCannotConfirm(t *testing.T) {
 	req := authority.ConfirmRequest{Actor: actor, OperationID: "legacy-target", ExpectedRevision: "R1", NewRevision: "R2", ExpectedEpoch: 1, OfferingSeal: seal, PreviewFingerprint: p.Fingerprint, Effects: "metadata-index", OwnerConfirmed: true, RoundChoice: "pause", TargetEndpoint: "B", NewRule: rule}
 	if _, err = service.Confirm(authenticated, req); !errors.Is(err, authority.ErrReevaluate) {
 		t.Error("targeted confirmation accepted legacy seal without members")
+	}
+}
+
+func TestPublicPreviewHoldsIncompleteAndHidesForeignMetadata(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("pgx", os.Getenv("MYBRAIN_TEST_PG_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	schema := "previewmeta_" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	if _, err = db.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	defer db.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
+	if _, err = db.ExecContext(ctx, "SET search_path TO "+schema); err != nil {
+		t.Fatal(err)
+	}
+	actor := authority.Actor{Owner: "owner", Endpoint: "A"}
+	authenticated := context.WithValue(ctx, principalKey{}, actor)
+	auth := func(ctx context.Context, a authority.Actor) error {
+		if ctx.Value(principalKey{}) != a {
+			return authority.ErrUnauthorized
+		}
+		return nil
+	}
+	rule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: &preview.Budget{Known: true, MaxCount: 1, MaxBytes: 12, RemainingCount: 1, RemainingBytes: 12}}
+	service, err := authority.Open(ctx, db, "owner", "A", "R1", rule, authority.NewPreviewVerifier(authority.SQLPreviewSource{}), auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer := preview.Offering{Root: "root", Sealed: true, Complete: true, Count: 1, Bytes: 12, Fresh: true, ObservedAt: "2026-01-01T00:00:00Z", Pages: []preview.Page{{Count: 1, Bytes: 12}}}
+	f := authority.FrozenOffering{Offering: offer, Members: []authority.FrozenMember{{ID: "member", Bytes: 12}}}
+	complete, err := service.RegisterFrozen(authenticated, actor, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	observation := func(o preview.Offering) string {
+		t.Helper()
+		raw, err := json.Marshal(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(raw)
+		ref := hex.EncodeToString(sum[:])
+		if _, err = db.ExecContext(ctx, `INSERT INTO pol_preview_offerings VALUES($1,'PolicyObservation/1',$2)`, ref, string(raw)); err != nil {
+			t.Fatal(err)
+		}
+		return ref
+	}
+	partial := offer
+	partial.Complete = false
+	partialRef := observation(partial)
+	unsealed := partial
+	unsealed.Sealed = false
+	unsealedRef := observation(unsealed)
+	handler := service.PreviewHandler(func(*http.Request) (authority.Actor, error) { return actor, nil })
+	call := func(root, seal string) map[string]any {
+		t.Helper()
+		body, _ := json.Marshal(authority.PublicPreviewRequest{Root: root, Action: "metadata-index", TargetEndpoint: "B", Seal: seal, RoundChoice: "pause", ProposedRule: rule})
+		r := httptest.NewRequest(http.MethodPost, "/sync/v1/policy/preview", bytes.NewReader(body)).WithContext(authenticated)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Errorf("public bounded preview returned status %d", w.Code)
+			return nil
+		}
+		var v map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	check := func(v map[string]any, decision string, done bool) {
+		t.Helper()
+		if v["decision"] != decision || v["count"] != float64(1) || v["bytes"] != float64(12) || v["complete"] != done || v["fresh"] != true || v["observed_at"] != "2026-01-01T00:00:00Z" {
+			t.Errorf("public bounded metadata missing or incorrect: %v", v)
+		}
+	}
+	check(call("root", complete), "permit", true)
+	check(call("root", partialRef), "hold", false)
+	check(call("root", unsealedRef), "hold", false)
+	foreign := call("foreign", complete)
+	if foreign["decision"] != "hold" {
+		t.Errorf("foreign root did not hold: %v", foreign)
+	}
+	for _, k := range []string{"count", "bytes", "complete", "fresh", "observed_at"} {
+		if _, ok := foreign[k]; ok {
+			t.Errorf("foreign root leaked %s", k)
+		}
 	}
 }

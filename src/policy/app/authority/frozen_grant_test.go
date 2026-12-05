@@ -122,3 +122,64 @@ func TestFrozenMembersAndSharedBudget(t *testing.T) {
 		t.Fatal("revoked grant resumed")
 	}
 }
+
+func TestSharedBudgetAcrossDifferentGrants(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("pgx", os.Getenv("MYBRAIN_TEST_PG_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	schema := "sharedbudget_" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	if _, err = db.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	defer db.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
+	if _, err = db.ExecContext(ctx, "SET search_path TO "+schema); err != nil {
+		t.Fatal(err)
+	}
+	actorA := authority.Actor{Owner: "owner", Endpoint: "A"}
+	actorB := authority.Actor{Owner: "owner", Endpoint: "B"}
+	ctxA := context.WithValue(ctx, principalKey{}, actorA)
+	ctxB := context.WithValue(ctx, principalKey{}, actorB)
+	auth := func(ctx context.Context, a authority.Actor) error {
+		if ctx.Value(principalKey{}) != a {
+			return authority.ErrUnauthorized
+		}
+		return nil
+	}
+	verify := func(context.Context, *sql.Tx, authority.ConfirmRequest) error { return nil }
+	rule := preview.Rule{Root: "root", Action: "metadata-index", Origin: "R1", Allowed: true, Budget: &preview.Budget{Known: true, MaxCount: 10, MaxBytes: 24, RemainingCount: 10, RemainingBytes: 12}}
+	a, err := authority.Open(ctx, db, "owner", "A", "R1", rule, verify, auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer := authority.FrozenOffering{Offering: preview.Offering{Root: "root", Sealed: true, Complete: true, Count: 1, Bytes: 8, Fresh: true, ObservedAt: "2026-01-01T00:00:00Z", Pages: []preview.Page{{Count: 1, Bytes: 8}}}, Members: []authority.FrozenMember{{ID: "member-A", Bytes: 8}}}
+	first, err := a.RegisterFrozen(ctxA, actorA, offer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer.Members = []authority.FrozenMember{{ID: "member-B", Bytes: 8}}
+	second, err := a.RegisterFrozen(ctxA, actorA, offer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant := authority.GrantRequest{Actor: actorA, ID: "grant-A", Root: "root", Action: "metadata-index", Target: "all", Epoch: 1, MaxCount: 10, MaxBytes: 24, OwnerConfirmed: true}
+	if _, err = a.CreateGrant(ctxA, grant); err != nil {
+		t.Fatal(err)
+	}
+	grant.ID = "grant-B"
+	if _, err = a.CreateGrant(ctxA, grant); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.UseGrant(ctxA, actorA, "grant-A", "first-use", first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.UseGrant(ctxA, actorA, "grant-A", "first-use", first); err != nil {
+		t.Fatal("identical retry failed")
+	}
+	if _, err = a.UseGrant(ctxB, actorB, "grant-B", "second-use", second); !errors.Is(err, authority.ErrReevaluate) {
+		t.Fatal("shared rule budget allowed 16 bytes against 12 remaining")
+	}
+}
