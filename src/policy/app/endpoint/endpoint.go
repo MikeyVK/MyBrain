@@ -54,7 +54,37 @@ func (b ValidatedBootstrap) Digest() [32]byte          { return b.digest }
 
 // ResumeValidated only opens a previously paired endpoint.
 func ResumeValidated(ctx context.Context, db *sql.DB, bootstrap ValidatedBootstrap) (*Driver, error) {
-	return nil, ErrInvalid
+	if db == nil || !bootstrap.valid || bootstrap.view.Enrollment.Kind != "paired" || bootstrap.view.Enrollment.DeviceCredentialRef == "" {
+		return nil, ErrInvalid
+	}
+	db.SetMaxOpenConns(1)
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var count int
+	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('endpoint_meta','endpoint_entries')`).Scan(&count); err != nil {
+		return nil, err
+	}
+	if count != 2 {
+		return nil, ErrInvalid
+	}
+	var version int
+	var device, storedHash string
+	if err = tx.QueryRowContext(ctx, `SELECT version,device,bootstrap_hash FROM endpoint_meta WHERE singleton=1`).Scan(&version, &device, &storedHash); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrInvalid
+		}
+		return nil, err
+	}
+	if version != 1 || device == "" || storedHash != hex.EncodeToString(bootstrap.digest[:]) {
+		return nil, ErrInvalid
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &Driver{db: db, device: device, bootstrap: bootstrap.view}, nil
 }
 
 func Open(ctx context.Context, db *sql.DB, device string, raw []byte) (*Driver, error) {

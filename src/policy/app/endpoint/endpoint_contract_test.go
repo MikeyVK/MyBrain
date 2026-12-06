@@ -368,3 +368,41 @@ func TestResumeValidatedSQLite(t *testing.T) {
 		t.Fatal("nil database accepted")
 	}
 }
+
+func TestResumeValidatedUnpairedAndPartial(t *testing.T) {
+	ctx := context.Background()
+	raw := []byte(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"unpaired"}}`)
+	unpaired, failure := endpoint.DecodeBootstrap(raw)
+	if failure != nil {
+		t.Fatalf("unpaired bootstrap decode: %v", failure)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "unpaired.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := endpoint.ResumeValidated(ctx, db, unpaired); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("unpaired bootstrap accepted")
+	}
+	var count int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('endpoint_meta','endpoint_entries')`).Scan(&count); err != nil || count != 0 {
+		t.Fatal("unpaired resume created tables")
+	}
+	if _, err := db.ExecContext(ctx, `CREATE TABLE endpoint_meta (singleton INTEGER PRIMARY KEY, version INTEGER NOT NULL, device TEXT NOT NULL, bootstrap_hash TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	pairedRaw := []byte(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"paired","nas_authority":{"incarnation":"00000000-0000-4000-8000-000000000021","origin":"https://nas.example.invalid"},"trust":{"kind":"pin","certificate_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"device_credential_ref":"synthetic-ref"}}`)
+	paired, failure := endpoint.DecodeBootstrap(pairedRaw)
+	if failure != nil {
+		t.Fatal("paired bootstrap rejected")
+	}
+	if _, err := endpoint.ResumeValidated(ctx, db, paired); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("partial database accepted")
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('endpoint_meta','endpoint_entries')`).Scan(&count); err != nil || count != 1 {
+		t.Fatal("partial resume altered schema")
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM endpoint_meta`).Scan(&count); err != nil || count != 0 {
+		t.Fatal("partial resume inserted metadata")
+	}
+}
