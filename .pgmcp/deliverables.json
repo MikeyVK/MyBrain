@@ -16,6 +16,23 @@
       "skip_reason": null,
       "parent_branch": "main",
       "created_at": "2026-12-05T16:25:16.728932+00:00"
+    },
+    "29": {
+      "issue_title": "POL-02 \u2014 Authorize each upload before its first content byte",
+      "workflow_name": "feature",
+      "execution_mode": "interactive",
+      "required_phases": [
+        "research",
+        "design",
+        "planning",
+        "implementation",
+        "validation",
+        "documentation",
+        "ready"
+      ],
+      "skip_reason": null,
+      "parent_branch": "epic/19-policy-decisions-and-file-transfer",
+      "created_at": "2026-12-06T17:13:43.723376+00:00"
     }
   }
 }
