@@ -406,3 +406,47 @@ func TestResumeValidatedUnpairedAndPartial(t *testing.T) {
 		t.Fatal("partial resume inserted metadata")
 	}
 }
+
+func TestResumeValidatedRejectsIncompleteEntriesSchema(t *testing.T) {
+	ctx := context.Background()
+	raw := []byte(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"paired","nas_authority":{"incarnation":"00000000-0000-4000-8000-000000000021","origin":"https://nas.example.invalid"},"trust":{"kind":"pin","certificate_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"device_credential_ref":"synthetic-ref"}}`)
+	boot, failure := endpoint.DecodeBootstrap(raw)
+	if failure != nil {
+		t.Fatal("bootstrap rejected")
+	}
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "incomplete.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, statement := range []string{
+		`CREATE TABLE endpoint_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1), version INTEGER NOT NULL, device TEXT NOT NULL, bootstrap_hash TEXT NOT NULL)`,
+		`CREATE TABLE endpoint_entries (operation_id TEXT PRIMARY KEY, version INTEGER NOT NULL, origin TEXT NOT NULL, disclosure TEXT NOT NULL, kind TEXT NOT NULL, inbound INTEGER NOT NULL CHECK(inbound IN (0,1)))`,
+	} {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	digest := boot.Digest()
+	if _, err := db.ExecContext(ctx, `INSERT INTO endpoint_meta VALUES (1,1,?,?)`, "stored-device", fmt.Sprintf("%x", digest)); err != nil {
+		t.Fatal(err)
+	}
+	var before string
+	if err := db.QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE name='endpoint_entries'`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := endpoint.ResumeValidated(ctx, db, boot); err == nil {
+		t.Fatal("incomplete endpoint_entries accepted")
+	}
+	var after, device, storedHash string
+	var version, rows int
+	if err := db.QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE name='endpoint_entries'`).Scan(&after); err != nil || after != before {
+		t.Fatal("resume changed entries schema")
+	}
+	if err := db.QueryRowContext(ctx, `SELECT version,device,bootstrap_hash FROM endpoint_meta WHERE singleton=1`).Scan(&version, &device, &storedHash); err != nil || version != 1 || device != "stored-device" || storedHash != fmt.Sprintf("%x", digest) {
+		t.Fatal("resume changed metadata")
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM endpoint_entries`).Scan(&rows); err != nil || rows != 0 {
+		t.Fatal("resume changed entries")
+	}
+}
