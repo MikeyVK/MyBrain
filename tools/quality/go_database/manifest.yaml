@@ -1,0 +1,38 @@
+# pgmcp:v1 id=yaml_configuration pv=1.0.0 pf=PLMSEYmswjuR9tyD sf=HGdpMOxjoeOCQZLf
+
+# Proposed test adapter; independent review and explicit local admission required.
+
+"adapter_id": "mybrain_go_database_tests"
+"version": "1.1.0"
+"files":
+- "adapter.py"
+- "module_check.py"
+- "config.json"
+"roles":
+  "check":
+    "contract_version": 1
+    "entrypoint":
+      "executable": "python"
+      "args":
+      - "package_file": "module_check.py"
+    "capabilities":
+      "bootstrap":
+        "inputs":
+        - "content"
+        "requires_file": false
+      "module_contracts":
+        "inputs":
+        - "content"
+        "requires_file": false
+      "module":
+        "inputs":
+        - "content"
+        "requires_file": false
+  "test":
+    "contract_version": 1
+    "entrypoint":
+      "executable": "python"
+      "args":
+      - "package_file": "adapter.py"
+    "capabilities":
+      "tests": {}
