@@ -85,6 +85,7 @@ func Open(ctx context.Context, db *sql.DB, owner, endpoint, revision string, ini
 		`CREATE TABLE IF NOT EXISTS pol_preview_rules (revision TEXT PRIMARY KEY, schema_version TEXT NOT NULL, rule_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_preview_offerings (seal TEXT PRIMARY KEY, schema_version TEXT NOT NULL, offering_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS pol_authority_decisions (operation_id TEXT PRIMARY KEY, basis_revision TEXT NOT NULL, revision TEXT NOT NULL, offering_seal TEXT NOT NULL, preview_fingerprint TEXT NOT NULL, effects TEXT NOT NULL, status TEXT NOT NULL, round_choice TEXT NOT NULL, target_endpoint TEXT NOT NULL DEFAULT '')`,
+		`CREATE INDEX IF NOT EXISTS pol_authority_decisions_revision_idx ON pol_authority_decisions(revision)`,
 	} {
 		if _, err = tx.ExecContext(ctx, query); err != nil {
 			return nil, err

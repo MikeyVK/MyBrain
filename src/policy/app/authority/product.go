@@ -6,6 +6,7 @@ package authority
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"github.com/mikeyvk/mybrain/policy/app/endpoint"
 	"github.com/mikeyvk/mybrain/policy/go/preview"
 	"reflect"
@@ -59,7 +60,17 @@ func (a *Authority) Compose(ctx context.Context, admin Actor, bindings []Endpoin
 			if !reflect.DeepEqual(expected, rule) {
 				return nil, ErrInvalid
 			}
-			return a.revisionAncestors(ctx, actor, revision)
+			deviceDriver, ok := p.devices[device]
+			if !ok {
+				return nil, ErrUnauthorized
+			}
+			current, _, err := deviceDriver.Effective(ctx)
+			if errors.Is(err, sql.ErrNoRows) {
+				current = ""
+			} else if err != nil {
+				return nil, err
+			}
+			return a.revisionAncestors(ctx, actor, revision, current)
 		}
 		d, err := endpoint.OpenManaged(ctx, b.DB, b.Device, b.Bootstrap, verify)
 		if err != nil {
@@ -131,12 +142,17 @@ func (p *Product) Acknowledge(ctx context.Context, actor Actor, id, revision str
 }
 
 // revisionAncestors reads immutable decision lineage; ambiguity fails closed.
-func (a *Authority) revisionAncestors(ctx context.Context, actor Actor, revision string) ([]string, error) {
+func (a *Authority) revisionAncestors(ctx context.Context, actor Actor, revision, installed string) ([]string, error) {
 	if _, err := a.Snapshot(ctx, actor); err != nil {
 		return nil, err
 	}
 	if revision == "" {
 		return nil, ErrInvalid
+	}
+	// With no installed basis, there is nothing to order; the SQLite transaction
+	// still rejects a concurrently installed revision not in this empty proof.
+	if installed == "" || installed == revision {
+		return nil, nil
 	}
 	tx, err := a.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
@@ -149,24 +165,26 @@ func (a *Authority) revisionAncestors(ctx context.Context, actor Actor, revision
 	seen := map[string]bool{revision: true}
 	var ancestors []string
 	current := revision
-	for depth := 0; depth < 1024; depth++ {
+	for {
 		var n int
 		var parent string
 		if err = tx.QueryRowContext(ctx, `SELECT count(*),coalesce(min(basis_revision),'') FROM pol_authority_decisions WHERE revision=$1`, current).Scan(&n, &parent); err != nil {
 			return nil, err
 		}
 		if n == 0 {
-			if err = tx.Commit(); err != nil {
-				return nil, err
-			}
-			return ancestors, nil
+			return nil, ErrStale
 		}
 		if n != 1 || parent == "" || seen[parent] {
 			return nil, ErrInvalid
 		}
 		seen[parent] = true
 		ancestors = append(ancestors, parent)
+		if parent == installed {
+			if err = tx.Commit(); err != nil {
+				return nil, err
+			}
+			return ancestors, nil
+		}
 		current = parent
 	}
-	return nil, ErrInvalid
 }
