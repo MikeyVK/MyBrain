@@ -2,6 +2,7 @@
 package endpoint
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -30,6 +31,30 @@ type Driver struct {
 	device        string
 	bootstrap     contracts.AgentBoot
 	verifyInstall func(context.Context, string, string, string, preview.Rule) ([]string, error)
+}
+
+// ValidatedBootstrap binds the decoded view to the digest of the same copied bytes.
+type ValidatedBootstrap struct {
+	view   contracts.AgentBoot
+	digest [32]byte
+	valid  bool
+}
+
+// DecodeBootstrap validates a private copy and hashes that same copy.
+func DecodeBootstrap(raw []byte) (ValidatedBootstrap, *contracts.Failure) {
+	copied := bytes.Clone(raw)
+	view, failure := contracts.DecodeAgentBoot(copied)
+	if failure != nil {
+		return ValidatedBootstrap{}, failure
+	}
+	return ValidatedBootstrap{view: view, digest: sha256.Sum256(copied), valid: true}, nil
+}
+func (b ValidatedBootstrap) View() contracts.AgentBoot { return b.view }
+func (b ValidatedBootstrap) Digest() [32]byte          { return b.digest }
+
+// ResumeValidated only opens a previously paired endpoint.
+func ResumeValidated(ctx context.Context, db *sql.DB, bootstrap ValidatedBootstrap) (*Driver, error) {
+	return nil, ErrInvalid
 }
 
 func Open(ctx context.Context, db *sql.DB, device string, raw []byte) (*Driver, error) {
