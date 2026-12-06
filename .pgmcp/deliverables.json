@@ -16,6 +16,66 @@
       "skip_reason": null,
       "parent_branch": "main",
       "created_at": "2026-12-05T16:25:16.728932+00:00"
+    },
+    "28": {
+      "issue_title": "POL-01 \u2014 Evaluate scoped policy and reconcile offline administration",
+      "workflow_name": "feature",
+      "execution_mode": "interactive",
+      "required_phases": [
+        "planning",
+        "implementation",
+        "validation",
+        "documentation",
+        "ready"
+      ],
+      "skip_reason": "Reuse reviewed POL-01 research and design and WIN-01 design 1c9b49c2 and planning bb6b802a for the additive typed SQLite resume API. This follow-up implements only the agreed single-reader integration.",
+      "parent_branch": "epic/19-policy-decisions-and-file-transfer",
+      "created_at": "2026-12-06T18:35:05.407357+00:00",
+      "planning_deliverables": {
+        "cycles": {
+          "total": 1,
+          "cycles": [
+            {
+              "cycle_id": "C_1",
+              "cycle_number": 1,
+              "cycle_name": "Typed bootstrap and paired SQLite resume",
+              "deliverables": [
+                {
+                  "deliverable_name": "Typed bootstrap and existing-state resume",
+                  "description": "Add DecodeBootstrap, opaque ValidatedBootstrap with View and Digest, and ResumeValidated. Decode and hash the same private copy; use only the stored device identity of an existing paired SQLite endpoint with matching schema and hash. Preserve Open and OpenManaged behavior.",
+                  "deliverable_id": "D_1.1"
+                },
+                {
+                  "deliverable_name": "Public SQLite regression",
+                  "description": "Use public entrypoints and actual SQLite to demonstrate paired reopen and unchanged identity, raw facade compatibility, no creation for missing or incomplete state, failure for invalid bootstrap, mismatched hash, wrong schema and missing metadata; include mutation of original bytes after decode. Record meaningful RED and GREEN with native named tests and format gate.",
+                  "deliverable_id": "D_1.2"
+                }
+              ],
+              "exit_criteria": "Actual SQLite public tests and existing endpoint regressions pass with named test and package events; missing, different, invalid or partial state fails closed without onboarding. Native format passes."
+            }
+          ]
+        },
+        "phases": {
+          "validation": {
+            "deliverables": [
+              {
+                "deliverable_name": "Endpoint validation evidence",
+                "description": "Run the configured applicable endpoint validation and branch checks; report actual results and reuse unaffected existing evidence.",
+                "deliverable_id": "D_1"
+              }
+            ]
+          },
+          "documentation": {
+            "deliverables": [
+              {
+                "deliverable_name": "Consumer instructions",
+                "description": "Document the typed bootstrap and safe existing-state resume API, dependencies, caller obligations and unchanged raw entrypoints.",
+                "deliverable_id": "D_1"
+              }
+            ]
+          }
+        }
+      }
     }
   }
 }
