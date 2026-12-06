@@ -4,9 +4,9 @@
   "parent_branch": "epic/19-policy-decisions-and-file-transfer",
   "issue_number": 28,
   "workflow_name": "feature",
-  "current_phase": "implementation",
+  "current_phase": "validation",
   "current_cycle": 5,
-  "last_cycle": 4,
+  "last_cycle": 5,
   "cycle_history": [
     {
       "cycle_number": 2,
@@ -70,8 +70,16 @@
       "human_approval_message": null,
       "forced": false,
       "skip_reason": null
+    },
+    {
+      "from_phase": "implementation",
+      "to_phase": "validation",
+      "timestamp": "2026-12-06T08:30:43.078856+00:00",
+      "human_approval_message": null,
+      "forced": false,
+      "skip_reason": null
     }
   ],
   "reconstructed": false,
-  "current_sub_phase": "green"
+  "current_sub_phase": null
 }
