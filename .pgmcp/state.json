@@ -1,58 +1,26 @@
 {
   "schema_version": "2.0.0",
-  "branch": "feature/28-pol-01-typed-resume",
-  "parent_branch": "epic/19-policy-decisions-and-file-transfer",
-  "issue_number": 28,
-  "workflow_name": "feature",
-  "current_phase": "ready",
-  "current_cycle": 1,
-  "last_cycle": 1,
+  "branch": "epic/19-policy-decisions-and-file-transfer",
+  "parent_branch": "main",
+  "issue_number": 19,
+  "workflow_name": "epic",
+  "current_phase": "research",
+  "current_cycle": null,
+  "last_cycle": null,
   "cycle_history": [],
   "required_phases": [
+    "research",
     "planning",
-    "implementation",
-    "validation",
+    "design",
+    "coordination",
     "documentation",
     "ready"
   ],
   "execution_mode": "interactive",
-  "skip_reason": "Reuse reviewed POL-01 research and design and WIN-01 design 1c9b49c2 and planning bb6b802a for the additive typed SQLite resume API. This follow-up implements only the agreed single-reader integration.",
-  "issue_title": "POL-01 \u2014 Evaluate scoped policy and reconcile offline administration",
-  "created_at": "2026-12-06T18:35:05.506149+00:00",
-  "transitions": [
-    {
-      "from_phase": "planning",
-      "to_phase": "implementation",
-      "timestamp": "2026-12-06T18:38:44.718358+00:00",
-      "human_approval_message": null,
-      "forced": false,
-      "skip_reason": null
-    },
-    {
-      "from_phase": "implementation",
-      "to_phase": "validation",
-      "timestamp": "2026-12-06T19:00:39.988394+00:00",
-      "human_approval_message": null,
-      "forced": false,
-      "skip_reason": null
-    },
-    {
-      "from_phase": "validation",
-      "to_phase": "documentation",
-      "timestamp": "2026-12-06T19:04:25.920162+00:00",
-      "human_approval_message": null,
-      "forced": false,
-      "skip_reason": null
-    },
-    {
-      "from_phase": "documentation",
-      "to_phase": "ready",
-      "timestamp": "2026-12-06T19:06:57.882541+00:00",
-      "human_approval_message": null,
-      "forced": false,
-      "skip_reason": null
-    }
-  ],
+  "skip_reason": null,
+  "issue_title": "POL \u2014 Policy decisions and file transfer",
+  "created_at": "2026-12-05T16:25:16.741229+00:00",
+  "transitions": [],
   "reconstructed": false,
   "current_sub_phase": null
 }
