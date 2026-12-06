@@ -1,0 +1,26 @@
+{
+  "schema_version": "2.0.0",
+  "branch": "epic/21-web-client",
+  "parent_branch": "main",
+  "issue_number": 21,
+  "workflow_name": "epic",
+  "current_phase": "research",
+  "current_cycle": null,
+  "last_cycle": null,
+  "cycle_history": [],
+  "required_phases": [
+    "research",
+    "planning",
+    "design",
+    "coordination",
+    "documentation",
+    "ready"
+  ],
+  "execution_mode": "interactive",
+  "skip_reason": null,
+  "issue_title": "WEB \u2014 One web client on desktop and phone",
+  "created_at": "2026-12-06T18:49:22.762983+00:00",
+  "transitions": [],
+  "reconstructed": false,
+  "current_sub_phase": null
+}
