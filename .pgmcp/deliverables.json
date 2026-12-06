@@ -16,6 +16,23 @@
       "skip_reason": null,
       "parent_branch": "main",
       "created_at": "2026-12-06T18:49:22.750314+00:00"
+    },
+    "35": {
+      "issue_title": "WEB-01 \u2014 Deliver one web client and its policy wizard online and offline",
+      "workflow_name": "feature",
+      "execution_mode": "interactive",
+      "required_phases": [
+        "research",
+        "design",
+        "planning",
+        "implementation",
+        "validation",
+        "documentation",
+        "ready"
+      ],
+      "skip_reason": null,
+      "parent_branch": "epic/21-web-client",
+      "created_at": "2026-12-06T18:50:13.589974+00:00"
     }
   }
 }
