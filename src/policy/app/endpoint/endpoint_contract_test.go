@@ -4,6 +4,7 @@ package endpoint_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -280,5 +281,172 @@ func TestDelayedOlderInstallationCannotReplaceNewer(t *testing.T) {
 	}
 	if ack, err := d.Acknowledgment(ctx, "decision-R3"); err != nil || ack != "R3" {
 		t.Error("newer receipt lost")
+	}
+}
+
+func TestResumeValidatedSQLite(t *testing.T) {
+	ctx := context.Background()
+	raw := []byte(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"paired","nas_authority":{"incarnation":"00000000-0000-4000-8000-000000000021","origin":"https://nas.example.invalid"},"trust":{"kind":"pin","certificate_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"device_credential_ref":"not-a-device-id"}}`)
+	original := append([]byte(nil), raw...)
+	boot, failure := endpoint.DecodeBootstrap(raw)
+	if failure != nil || boot.Digest() != sha256.Sum256(original) || boot.View().Enrollment.DeviceCredentialRef != "not-a-device-id" {
+		t.Fatal("typed bootstrap did not bind original bytes and view")
+	}
+	raw[0] = 'x'
+	if boot.Digest() != sha256.Sum256(original) || boot.View().Enrollment.DeviceCredentialRef != "not-a-device-id" {
+		t.Fatal("caller mutation changed validated bootstrap")
+	}
+	if _, failure = endpoint.DecodeBootstrap(raw); failure == nil {
+		t.Fatal("invalid bootstrap accepted")
+	}
+	path := filepath.Join(t.TempDir(), "resume.sqlite")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := endpoint.Open(ctx, db, "stored-device", original)
+	if err != nil || created.Device() != "stored-device" {
+		t.Fatalf("raw open: %v", err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	resumed, err := endpoint.ResumeValidated(ctx, db, boot)
+	if err != nil || resumed.Device() != "stored-device" || resumed.Bootstrap() != boot.View() {
+		t.Fatalf("paired existing endpoint did not resume: %v", err)
+	}
+	if _, err := endpoint.ResumeValidated(ctx, db, endpoint.ValidatedBootstrap{}); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("zero bootstrap accepted")
+	}
+	other := append(append([]byte(nil), original...), ' ')
+	otherBoot, failure := endpoint.DecodeBootstrap(other)
+	if failure != nil {
+		t.Fatal("valid alternate encoding rejected")
+	}
+	if _, err := endpoint.ResumeValidated(ctx, db, otherBoot); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("different bootstrap hash accepted")
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE endpoint_meta SET version=2 WHERE singleton=1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := endpoint.ResumeValidated(ctx, db, boot); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("wrong version accepted")
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE endpoint_meta SET version=1,device='' WHERE singleton=1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := endpoint.ResumeValidated(ctx, db, boot); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("empty stored device accepted")
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM endpoint_meta`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := endpoint.ResumeValidated(ctx, db, boot); err == nil {
+		t.Fatal("missing metadata accepted")
+	}
+	var count int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM endpoint_meta`).Scan(&count); err != nil || count != 0 {
+		t.Fatal("resume created endpoint metadata")
+	}
+	empty, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "empty.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer empty.Close()
+	if _, err := endpoint.ResumeValidated(ctx, empty, boot); err == nil {
+		t.Fatal("empty database accepted")
+	}
+	if err := empty.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('endpoint_meta','endpoint_entries')`).Scan(&count); err != nil || count != 0 {
+		t.Fatal("resume created endpoint tables")
+	}
+	if _, err := endpoint.ResumeValidated(ctx, nil, boot); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("nil database accepted")
+	}
+}
+
+func TestResumeValidatedUnpairedAndPartial(t *testing.T) {
+	ctx := context.Background()
+	raw := []byte(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"unpaired"}}`)
+	unpaired, failure := endpoint.DecodeBootstrap(raw)
+	if failure != nil {
+		t.Fatalf("unpaired bootstrap decode: %v", failure)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "unpaired.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := endpoint.ResumeValidated(ctx, db, unpaired); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("unpaired bootstrap accepted")
+	}
+	var count int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('endpoint_meta','endpoint_entries')`).Scan(&count); err != nil || count != 0 {
+		t.Fatal("unpaired resume created tables")
+	}
+	if _, err := db.ExecContext(ctx, `CREATE TABLE endpoint_meta (singleton INTEGER PRIMARY KEY, version INTEGER NOT NULL, device TEXT NOT NULL, bootstrap_hash TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	pairedRaw := []byte(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"paired","nas_authority":{"incarnation":"00000000-0000-4000-8000-000000000021","origin":"https://nas.example.invalid"},"trust":{"kind":"pin","certificate_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"device_credential_ref":"synthetic-ref"}}`)
+	paired, failure := endpoint.DecodeBootstrap(pairedRaw)
+	if failure != nil {
+		t.Fatal("paired bootstrap rejected")
+	}
+	if _, err := endpoint.ResumeValidated(ctx, db, paired); !errors.Is(err, endpoint.ErrInvalid) {
+		t.Fatal("partial database accepted")
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('endpoint_meta','endpoint_entries')`).Scan(&count); err != nil || count != 1 {
+		t.Fatal("partial resume altered schema")
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM endpoint_meta`).Scan(&count); err != nil || count != 0 {
+		t.Fatal("partial resume inserted metadata")
+	}
+}
+
+func TestResumeValidatedRejectsIncompleteEntriesSchema(t *testing.T) {
+	ctx := context.Background()
+	raw := []byte(`{"schema_version":"AgentBoot/1","state_location":"C:\\Neutral\\State","management_origin":"http://127.0.0.1:5137","credential_provider":{"kind":"user_bound","provider_ref":"synthetic-provider"},"enrollment":{"kind":"paired","nas_authority":{"incarnation":"00000000-0000-4000-8000-000000000021","origin":"https://nas.example.invalid"},"trust":{"kind":"pin","certificate_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"device_credential_ref":"synthetic-ref"}}`)
+	boot, failure := endpoint.DecodeBootstrap(raw)
+	if failure != nil {
+		t.Fatal("bootstrap rejected")
+	}
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "incomplete.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, statement := range []string{
+		`CREATE TABLE endpoint_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1), version INTEGER NOT NULL, device TEXT NOT NULL, bootstrap_hash TEXT NOT NULL)`,
+		`CREATE TABLE endpoint_entries (operation_id TEXT PRIMARY KEY, version INTEGER NOT NULL, origin TEXT NOT NULL, disclosure TEXT NOT NULL, kind TEXT NOT NULL, inbound INTEGER NOT NULL CHECK(inbound IN (0,1)))`,
+	} {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	digest := boot.Digest()
+	if _, err := db.ExecContext(ctx, `INSERT INTO endpoint_meta VALUES (1,1,?,?)`, "stored-device", fmt.Sprintf("%x", digest)); err != nil {
+		t.Fatal(err)
+	}
+	var before string
+	if err := db.QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE name='endpoint_entries'`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := endpoint.ResumeValidated(ctx, db, boot); err == nil {
+		t.Fatal("incomplete endpoint_entries accepted")
+	}
+	var after, device, storedHash string
+	var version, rows int
+	if err := db.QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE name='endpoint_entries'`).Scan(&after); err != nil || after != before {
+		t.Fatal("resume changed entries schema")
+	}
+	if err := db.QueryRowContext(ctx, `SELECT version,device,bootstrap_hash FROM endpoint_meta WHERE singleton=1`).Scan(&version, &device, &storedHash); err != nil || version != 1 || device != "stored-device" || storedHash != fmt.Sprintf("%x", digest) {
+		t.Fatal("resume changed metadata")
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM endpoint_entries`).Scan(&rows); err != nil || rows != 0 {
+		t.Fatal("resume changed entries")
 	}
 }

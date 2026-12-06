@@ -2,6 +2,7 @@
 package endpoint
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -30,6 +31,111 @@ type Driver struct {
 	device        string
 	bootstrap     contracts.AgentBoot
 	verifyInstall func(context.Context, string, string, string, preview.Rule) ([]string, error)
+}
+
+// ValidatedBootstrap binds the decoded view to the digest of the same copied bytes.
+type ValidatedBootstrap struct {
+	view   contracts.AgentBoot
+	digest [32]byte
+	valid  bool
+}
+
+// DecodeBootstrap validates a private copy and hashes that same copy.
+func DecodeBootstrap(raw []byte) (ValidatedBootstrap, *contracts.Failure) {
+	copied := bytes.Clone(raw)
+	view, failure := contracts.DecodeAgentBoot(copied)
+	if failure != nil {
+		return ValidatedBootstrap{}, failure
+	}
+	return ValidatedBootstrap{view: view, digest: sha256.Sum256(copied), valid: true}, nil
+}
+func (b ValidatedBootstrap) View() contracts.AgentBoot { return b.view }
+func (b ValidatedBootstrap) Digest() [32]byte          { return b.digest }
+
+// ResumeValidated only opens a previously paired endpoint.
+func ResumeValidated(ctx context.Context, db *sql.DB, bootstrap ValidatedBootstrap) (*Driver, error) {
+	if db == nil || !bootstrap.valid || bootstrap.view.Enrollment.Kind != "paired" || bootstrap.view.Enrollment.DeviceCredentialRef == "" {
+		return nil, ErrInvalid
+	}
+	db.SetMaxOpenConns(1)
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var count int
+	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('endpoint_meta','endpoint_entries')`).Scan(&count); err != nil {
+		return nil, err
+	}
+	if count != 2 {
+		return nil, ErrInvalid
+	}
+	if err = validateEndpointSchema(ctx, tx); err != nil {
+		return nil, err
+	}
+	var version int
+	var device, storedHash string
+	if err = tx.QueryRowContext(ctx, `SELECT version,device,bootstrap_hash FROM endpoint_meta WHERE singleton=1`).Scan(&version, &device, &storedHash); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrInvalid
+		}
+		return nil, err
+	}
+	if version != 1 || device == "" || storedHash != hex.EncodeToString(bootstrap.digest[:]) {
+		return nil, ErrInvalid
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &Driver{db: db, device: device, bootstrap: bootstrap.view}, nil
+}
+
+// validateEndpointSchema checks the complete v1 table layout without changing state.
+func validateEndpointSchema(ctx context.Context, tx *sql.Tx) error {
+	type column struct {
+		name, kind        string
+		required, primary int
+	}
+	tables := []struct {
+		query   string
+		columns []column
+	}{
+		{`PRAGMA table_xinfo('endpoint_meta')`, []column{{"singleton", "INTEGER", 0, 1}, {"version", "INTEGER", 1, 0}, {"device", "TEXT", 1, 0}, {"bootstrap_hash", "TEXT", 1, 0}}},
+		{`PRAGMA table_xinfo('endpoint_entries')`, []column{{"operation_id", "TEXT", 0, 1}, {"version", "INTEGER", 1, 0}, {"origin", "TEXT", 1, 0}, {"disclosure", "TEXT", 1, 0}, {"kind", "TEXT", 1, 0}, {"inbound", "INTEGER", 1, 0}, {"entry_json", "TEXT", 1, 0}}},
+	}
+	for _, table := range tables {
+		rows, err := tx.QueryContext(ctx, table.query)
+		if err != nil {
+			return err
+		}
+		i := 0
+		for rows.Next() {
+			var cid, required, primary, hidden int
+			var name, kind string
+			var defaultValue sql.NullString
+			if err = rows.Scan(&cid, &name, &kind, &required, &defaultValue, &primary, &hidden); err != nil {
+				rows.Close()
+				return err
+			}
+			if i >= len(table.columns) || cid != i || name != table.columns[i].name || kind != table.columns[i].kind || required != table.columns[i].required || primary != table.columns[i].primary || hidden != 0 || defaultValue.Valid {
+				rows.Close()
+				return ErrInvalid
+			}
+			i++
+		}
+		err = rows.Err()
+		closeErr := rows.Close()
+		if err != nil {
+			return err
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+		if i != len(table.columns) {
+			return ErrInvalid
+		}
+	}
+	return nil
 }
 
 func Open(ctx context.Context, db *sql.DB, device string, raw []byte) (*Driver, error) {
