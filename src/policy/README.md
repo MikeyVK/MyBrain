@@ -3,7 +3,7 @@
 # Policy composition and consumer guide
 
 **Status:** Validated implementation; documentation review pending
-**Version:** 1.0
+**Version:** 1.1
 **Last Updated:** 2026-12-06
 
 ## Purpose
@@ -56,6 +56,14 @@ For a complete eligible frozen offering, use the returned `base_revision`, `admi
 | `ErrOperationReused` or `ErrInvalid` | Do not reinterpret a different request as a retry; retain evidence and correct the input. |
 | Unsupported schema, wrong destination or missing receipt | Fail closed; keep the existing effective installation and investigate compatibility or the intended endpoint. |
 
+## Resume an existing paired endpoint
+
+The Go package `github.com/mikeyvk/mybrain/policy/app/endpoint` provides `DecodeBootstrap(raw []byte) (ValidatedBootstrap, *contracts.Failure)`, `ValidatedBootstrap.View() contracts.AgentBoot`, `ValidatedBootstrap.Digest() [32]byte`, and `ResumeValidated(ctx, db, bootstrap) (*Driver, error)`. The contracts import path is `github.com/mikeyvk/mybrain/contracts/go`. The reviewed producer source is commit `b7c44985eb79b01386171fde42845e82a36678f1`.
+
+Decode the original AgentBoot bytes once and stop on a decoding failure. The validated value holds a decoded view and a SHA-256 digest of the same copied bytes; later mutation of the caller's byte slice does not change it. Pass this value and a safely opened existing per-user SQLite `*sql.DB` to `ResumeValidated`. It checks the paired bootstrap, the v1 table layout and the original bootstrap digest in one transaction, then uses the device identity stored in the existing endpoint metadata. Do not derive a device identity from a credential reference, command-line argument or environment value.
+
+Missing or incomplete state, an unpaired bootstrap, an incompatible schema or a different digest fails closed without creating tables, metadata or a pairing. This API resumes local endpoint records; it does not provide an installation verifier or perform onboarding. Existing `Open` and `OpenManaged` entrypoints retain their previous raw-byte behavior. See the [typed resume validation report](<../../docs/development/issue28/typed-resume/validation.md>) and the public endpoint tests for the real SQLite reopen and negative cases.
+
 ## Fresh worktree and synthetic reproduction
 
 1. Obtain the public REG-01 source at commit `aa252a5fb74b2c455e323fe5c3f99a17646e812c` in the worktree-local checkout expected by `src/policy/app/go.mod`; verify its exact HEAD and clean status. The linked setup provides the fetch commands.
@@ -86,3 +94,4 @@ The parent endpoint policy is the broader design contract, not evidence that eve
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
 | 1.0 | 2026-12-06 | Codex (@imp documenter) | Document the bounded policy composition and reproducible test prerequisites. |
+| 1.1 | 2026-12-06 | Codex (@imp documenter) | Document typed bootstrap and safe paired endpoint resume. |
