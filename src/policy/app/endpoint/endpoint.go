@@ -70,6 +70,9 @@ func ResumeValidated(ctx context.Context, db *sql.DB, bootstrap ValidatedBootstr
 	if count != 2 {
 		return nil, ErrInvalid
 	}
+	if err = validateEndpointSchema(ctx, tx); err != nil {
+		return nil, err
+	}
 	var version int
 	var device, storedHash string
 	if err = tx.QueryRowContext(ctx, `SELECT version,device,bootstrap_hash FROM endpoint_meta WHERE singleton=1`).Scan(&version, &device, &storedHash); err != nil {
@@ -85,6 +88,54 @@ func ResumeValidated(ctx context.Context, db *sql.DB, bootstrap ValidatedBootstr
 		return nil, err
 	}
 	return &Driver{db: db, device: device, bootstrap: bootstrap.view}, nil
+}
+
+// validateEndpointSchema checks the complete v1 table layout without changing state.
+func validateEndpointSchema(ctx context.Context, tx *sql.Tx) error {
+	type column struct {
+		name, kind        string
+		required, primary int
+	}
+	tables := []struct {
+		query   string
+		columns []column
+	}{
+		{`PRAGMA table_xinfo('endpoint_meta')`, []column{{"singleton", "INTEGER", 0, 1}, {"version", "INTEGER", 1, 0}, {"device", "TEXT", 1, 0}, {"bootstrap_hash", "TEXT", 1, 0}}},
+		{`PRAGMA table_xinfo('endpoint_entries')`, []column{{"operation_id", "TEXT", 0, 1}, {"version", "INTEGER", 1, 0}, {"origin", "TEXT", 1, 0}, {"disclosure", "TEXT", 1, 0}, {"kind", "TEXT", 1, 0}, {"inbound", "INTEGER", 1, 0}, {"entry_json", "TEXT", 1, 0}}},
+	}
+	for _, table := range tables {
+		rows, err := tx.QueryContext(ctx, table.query)
+		if err != nil {
+			return err
+		}
+		i := 0
+		for rows.Next() {
+			var cid, required, primary, hidden int
+			var name, kind string
+			var defaultValue sql.NullString
+			if err = rows.Scan(&cid, &name, &kind, &required, &defaultValue, &primary, &hidden); err != nil {
+				rows.Close()
+				return err
+			}
+			if i >= len(table.columns) || cid != i || name != table.columns[i].name || kind != table.columns[i].kind || required != table.columns[i].required || primary != table.columns[i].primary || hidden != 0 || defaultValue.Valid {
+				rows.Close()
+				return ErrInvalid
+			}
+			i++
+		}
+		err = rows.Err()
+		closeErr := rows.Close()
+		if err != nil {
+			return err
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+		if i != len(table.columns) {
+			return ErrInvalid
+		}
+	}
+	return nil
 }
 
 func Open(ctx context.Context, db *sql.DB, device string, raw []byte) (*Driver, error) {
