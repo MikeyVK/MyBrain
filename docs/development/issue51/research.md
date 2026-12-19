@@ -2,9 +2,9 @@
 
 # Research — agent roles, activation and ownership
 
-**Status:** INTERIM — fresh Imp handover and required PGMCP connection
+**Status:** INTERIM — standalone research workflow in MyBrain #51
 
-**Version:** 0.7
+**Version:** 0.8
 
 **Last Updated:** 2026-12-19
 
@@ -14,11 +14,11 @@ Record what the owner has settled about coordination, substantive work and indep
 
 ## Scope In
 
-Issue #51 Research covers the agreed division of work, independent review, fresh Imp activation and continuity across handovers. The owner continues the substantive discussion directly with Imp as Researcher on the registered chore branch. The baseline is main at fe7523165cd6dbf077f86971e1e504ebf63b52b0.
+Issue #51 Research covers the agreed division of work, independent review, fresh Imp activation and continuity across handovers. The owner continues the substantive discussion directly with Imp as Researcher on the registered chore branch. The baseline is main at fe7523165cd6dbf077f86971e1e504ebf63b52b0. The owner has extended #51 to deliver a reusable `research` issue type within MyBrain. The current issue stays on its existing `chore` workflow.
 
 ## Scope Out
 
-Role instruction edits, changes to generic PGMCP or Codex configuration, new PGMCP issues, creating a Decision log or template, product work, parallel execution, deployment of skills or agents, detailed review of the remaining roles, publication and phase progression. No final Research or implementation authority is inferred from this interim record.
+This Research checkpoint records the scope and evidence. Configuration, role edits and deployment belong to subsequent authorized work. Product implementation, a Decision register, parallel execution and changes to the PGMCP repository are outside the MyBrain delivery. Co has a separate deferred task to open an upstream issue once the specific implementation is available.
 
 ## Problem Statement
 
@@ -89,7 +89,26 @@ Flag missing or conflicting evidence. Stop before any write or transition.
 
 **Information continuity.** The outgoing Imp commits the result, rationale, rejected alternatives, owner choices, human consequences and material uncertainty in the appropriate issue artifacts. Use the existing handover to point to those sources, checks, remaining work and the original review outcomes. Keep private references local. Co passes the references without rewriting the substance. The incoming Imp restates what is settled, what remains open and why, with source references. Resolve gaps from the original material or previous role before asking the owner to repeat anything. For example, a new Imp must be able to explain why the earlier Imp-led review route was superseded and why brainstorming still cannot authorize a Decision.
 
-**Remaining fit and limits.** The active configuration has no standalone `research` issue type. For a small coordination question within maintenance scope, a separate `chore` starting in Research is the closest existing fit. Its default plan also includes later phases. The initialization interface exposes justified custom phases. Acceptance of a shortened sequence for research alone has not been demonstrated. A technical or product question needs an appropriate admitted workflow. The epic default still returns `epic-researcher` under Co. The proposed MyBrain procedure must route the substantive question to its own issue and refer back to the reviewed answer. An epic prompt alone cannot change that assignment.
+### Standalone research issues in MyBrain #51
+
+**Owner decision.** Deliver the reusable `research` issue type, matching branch type and **Research → Ready** workflow in MyBrain within #51. An investigation can end with a reviewed answer, including a finding that evidence is insufficient. The research document records sources, reasoning, alternatives, consequences and limits. Acting on a recommendation requires separate authority. The earlier options of using a `chore` or overriding its phases per issue are superseded.
+
+**Observed baseline.** In PGMCP 4.0.0, the packaged `labels.yaml` defines `type:research`. The corresponding entries are absent from `issues.yaml`, `git.yaml`, `workflows.yaml` and the active [workflow contracts](<../../../setup/pgmcp/contracts.yaml>). Research already exists as a phase and document template. The epic workflow still assigns its own research to Co. Under the agreed MyBrain model Co routes that question to Imp as Researcher on the separate research issue.
+
+**Integration and resumption.** Co preserves the current handover and verifies release before starting a research issue. The [start procedure](<../../../setup/pgmcp/agents/workflows/start-issue.md>) uses the chosen base as the registered parent. The installed `SubmitPRTool` uses `state.parent_branch` as the PR base. Co checks the destination and actual changes before merge, then verifies integration under the [end procedure](<../../../setup/pgmcp/agents/workflows/end-issue.md>).
+
+| Research depends on | Intended route |
+| --- | --- |
+| The integrated project alone | Branch from `main` and return the reviewed result to `main`. |
+| Work on a parked issue or epic | Branch from that issue or epic and return the reviewed result there. A direct merge into `main` could expose unfinished parent work. |
+
+Before resuming, verify the parked issue's branch, phase, revision and remaining scope. Reassess any review affected by changes. This keeps one issue active and lets the owner use the result without repeating the discussion or implicitly approving further work.
+
+**Evidence still required.** Use reviewed portable MyBrain sources and workspace overrides while preserving packaged defaults and the seven existing workflows. Verify native configuration admission after reload, the issue and branch mappings, Researcher activation, document checks and independent review before Ready. Check PR contents and parent workflow state for both routes. The source inspection establishes the routing rule. No new workflow was activated or merged in this investigation.
+
+### Deferred work for Co in the PGMCP repository
+
+Carry this item into the #51 PR and closeout. Once the MyBrain implementation is available, Co is to open a separate issue in the PGMCP repository for later adoption of **standalone research issues with Research → Ready**. Reference the reviewed MyBrain revision and identify the portable configuration changes, validation evidence, parent-branch behaviour and any remaining limits. Keep MyBrain-specific scheduling and constitutional policy local. The upstream issue and subsequent adoption are separate from delivering the capability in #51.
 
 ### Fresh Imp handover trial on 2026-12-19
 
@@ -212,7 +231,7 @@ The current MyBrain agreement introduced by #49 requires one worktree, one activ
 
 Co reported a previous temporary plain-session observation in which AGENTS.md appeared as a loaded instruction source, the eight PGMCP skills were discovered, and multi-agent mode required an explicit request. That report has a limited evidence scope. It establishes neither full activation of each custom role nor the effectiveness of the proposed communication procedure. The initial inspection of Co sources and role registration preceded the fresh Imp trial. The active native get_work_context confirmed issue #51, branch chore/51-review-agent-roles, Research, parent main; the initial Git status contained only the two new native issue-state artifacts.
 
-Co's advice was to assign generically reusable coordination responsibilities to PGMCP, project-specific authority and constitutional review to MyBrain, and actual chat selection, profile deployment, routing and availability checks to Codex. The owner's confirmed scope currently limits implementation consideration to MyBrain. Any upstream proposal would be a separate later owner choice.
+Co's advice was to assign generically reusable coordination responsibilities to PGMCP, project-specific authority and constitutional review to MyBrain, and actual chat selection, profile deployment, routing and availability checks to Codex. The owner's confirmed scope currently limits implementation consideration to MyBrain. The owner has since requested the specific deferred PGMCP issue above.
 
 ### Independent constitutional QA in a fresh chat
 
@@ -236,7 +255,6 @@ This is the independent start finding, not a phase-exit verdict or final review 
 
 ## Questions
 
-- Which supported workflow can carry a small research question from Co, and how can a suspended issue or epic resume with the reviewed answer while only one issue is active?
 - Which events require immediate notification, when should affected work pause and resume, and how can a missed handover be detected at existing checkpoints?
 - Which MyBrain instructions, portable sources and local Codex settings need changes? How will MyBrain handle the generic epic permissions and provide the independent constitutional skill and profile while preserving generic PGMCP?
 - Who will implement and independently review changes to Co, which changes will the owner authorize, and what evidence will demonstrate correct activation and independent reporting?
@@ -245,11 +263,11 @@ The separate Decision register remains deferred. The owner's role in substantive
 
 ## Approved Strategy
 
-Retain existing issue creation, native workflow conditions and independent reviews. Co coordinates the issue across phases and activates the reviewers. Imp owns substantive work. Route research arising from Co to a small research issue handled by Imp as Researcher. Keep constitutional QA independent with its own MyBrain entrypoint. Prefer fresh Imp contexts at meaningful boundaries. Inspect existing mechanisms and raise only unresolved changes with the owner. Require an explicit sub-role in each new Imp assignment and a live PGMCP connection at project startup. The owner maintains substantive continuity through direct participation with Imp. These choices guide Research. Current instructions remain in force pending authorized implementation and review.
+Retain existing issue creation, native workflow conditions and independent reviews. Co coordinates the issue across phases and activates the reviewers. Imp owns substantive work. Add the `research` issue and branch type in MyBrain #51. Route research arising from Co to Imp as Researcher through Research → Ready, with the selected parent as the integration target. Keep constitutional QA independent with its own MyBrain entrypoint. Prefer fresh Imp contexts at meaningful boundaries. Inspect existing mechanisms and raise only unresolved changes with the owner. Require an explicit sub-role in each new Imp assignment and a live PGMCP connection at project startup. The owner maintains substantive continuity through direct participation with Imp. These choices guide Research. Current instructions remain in force pending authorized implementation and review.
 
 ## Expected Results
 
-The owner can distinguish the agreed model, superseded alternatives, actual host capabilities and remaining verification needs. No private routing information belongs in the durable record. A new Imp can explain a superseded choice and its rationale. A missing connection or mismatched assignment prevents issue work before any change.
+The owner can distinguish the agreed model, superseded alternatives, actual host capabilities and remaining verification needs. No private routing information belongs in the durable record. A new Imp can explain a superseded choice and its rationale. A missing connection or mismatched assignment prevents issue work before any change. A standalone investigation can deliver a reviewed research document to its intended parent without carrying unrelated changes or requiring a product implementation phase.
 
 ## Risks
 
@@ -300,3 +318,4 @@ Register only Decisions meeting the owner's durable-value criterion, with future
 | 0.5 | 2026-12-19 | Codex (@imp researcher) | Consolidate the Co discussion, retain the established issue creation procedure and separate the requested constitutional skill from the proposed agent structure. |
 | 0.6 | 2026-12-19 | Codex (@imp researcher) | Record renewed Co orchestration, separate constitutional QA, fresh phase contexts and the small research issue boundary for Co. Compare the current Codex and PGMCP interfaces and propose a verifiable handover. |
 | 0.7 | 2026-12-19 | Codex (@imp researcher) | Record the fresh Imp trial, startup deviation, owner-led continuity, mandatory sub-role instruction and required live PGMCP connection. Separate outstanding research from verification. |
+| 0.8 | 2026-12-19 | Codex (@imp researcher) | Include standalone research issues in MyBrain #51, identify integration checks and assign Co the deferred PGMCP issue. |
