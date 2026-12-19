@@ -2,9 +2,9 @@
 
 # Research — agent roles, activation and ownership
 
-**Status:** INTERIM — Co responsibilities and independent review
+**Status:** INTERIM — sequential orchestration and fresh Imp chats
 
-**Version:** 0.5
+**Version:** 0.6
 
 **Last Updated:** 2026-12-19
 
@@ -14,7 +14,7 @@ Record what the owner has settled about coordination, substantive work and indep
 
 ## Scope In
 
-Issue #51 Research, the Co discussion and the related request for independent constitutional QA activation. The initial owner–Co discussion is retained as history. The owner now continues the substantive discussion directly with Imp as Researcher in the registered chore branch. The current baseline is main at fe7523165cd6dbf077f86971e1e504ebf63b52b0.
+Issue #51 Research covers the agreed division of work, independent review, fresh Imp activation and continuity across handovers. The owner continues the substantive discussion directly with Imp as Researcher on the registered chore branch. The baseline is main at fe7523165cd6dbf077f86971e1e504ebf63b52b0.
 
 ## Scope Out
 
@@ -43,10 +43,54 @@ The following synthesis uses the owner's latest clarification where it changes a
 | Matter | Outcome of the discussion |
 | --- | --- |
 | Substantive work | The owner and the relevant Imp sub-role work directly together, including on epics. They can challenge assumptions and develop alternatives in one conversation. Co handles mechanical coordination. |
-| Issue lifecycle | Co turns a short authorized request into an issue using the established procedure. For #51 Co also started the branch and workflow and handed Research to Imp. Ordinary phase progression and review requests belong to the active Imp in the intended arrangement. |
+| Issue lifecycle | Co prepares the authorized issue, initializes the branch and coordinates the entire issue, including review requests and assignment of each next phase. The authorized branch holder performs native transitions once the required judgements and conditions are satisfied. |
 | Information and intervention | The roles pass on relevant changes and use fixed handovers to check for omissions. The owner need not relay messages. Co can pause affected work when a departure from an earlier decision needs attention. Imp and the owner examine its implications. The owner decides. |
 | Project memory | Co checks completeness and coherence. The responsible author records the reasoning and the effect on the relevant documents. A durable MyBrain Decision requires its own constitutional assessment and explicit owner confirmation. |
-| Independent judgements | Technical QA judges the exact revision at PGMCP review boundaries. Constitutional QA assesses human consequences independently, including while a proposal is still open. Neither finding can stand in for the other. |
+| Independent judgements | Co activates the appointed reviewers sequentially. Technical QA judges the exact revision at PGMCP boundaries. Constitutional QA has its own skill and profile in the agreed model and assesses human consequences directly. Neither judgement substitutes for the other. |
+
+### Owner-confirmed orchestration and research boundary
+
+This agreement supersedes the earlier proposals to route routine reviews through Imp and leave Co outside phase progression. Those positions are preserved below to explain the change. The owner wants one substantive conversation at a time. Asking the same Imp to produce the result, remember all previous decisions, arrange both reviews and manage its own succession risks overlooking consequential work on long issues.
+
+- Co remains the mechanical coordinator across phases. Co checks scope, assignment, handover completeness and required original judgements, and schedules the next authorized action. Co does not determine the substance or grant approval. A handover, silence or a successful tool call cannot authorize progression.
+- Imp works directly with the owner in the relevant sub-role. Imp supplies evidence and flags changed human consequences as soon as they arise. Co arranges constitutional review at start or relevant resumption, on material change and before acceptance. The reviewer has direct access to the authorized original context and reports independently. Co also arranges technical QA on the exact revision at the applicable boundaries.
+- Keep one active issue, worktree and executing role. A fresh Imp chat is preferred when moving between substantial phases or starting a large implementation cycle. A small correction or closely related step can retain its current context. A fresh chat should avoid carrying forward assumptions while preserving the reasoning the next phase needs.
+
+**Research always belongs to Imp as Researcher.** When coordination, triage or an epic raises a research question that Co would previously have investigated, isolate that question in a small, separately authorized research issue. Co can identify the question, apply the issue template and route it. Imp as Researcher examines sources, weighs alternatives and records the findings and limits. Neither an epic nor an apparently small question gives Co a research exception.
+
+Checking an existing mandate, issue state, dependency, revision or original verdict is mechanical. Investigating why a dependency fails or which alternative to choose is research. If another issue is active, preserve its handover and suspend or complete it before starting the research issue. Resume from the original scope and the reviewed findings. This prevents gradual expansion of Co's role. The direction concerns research arising from Co's work. It leaves research already assigned to Imp in its authorized Research phase in place, including #51.
+
+### Fresh Imp activation in the current Codex desktop project
+
+**Observed on 2026-12-19.** The desktop project inventory returned one local MyBrain project matching this checkout. The live `create_thread` interface accepts a project, local environment, initial prompt and optional title. It has no field for a custom agent type, skill or PGMCP sub-role. A separate local project chat can be requested with an explicit instruction to use `$pgmcp-imp`. A title alone cannot select the role. The separate subagent interface offers the custom `pgmcp-imp` type and a choice to omit parent history. Its delegated execution model does not establish a standalone owner conversation.
+
+The desktop tool requires an explicit user request for sidebar chat creation. Sending messages to existing chats also needs explicit user permission for the relevant directions. Co can act within such authority when available. A project rule or another agent's message cannot supply it. This research authorized inspection only. No chat was created, messaged or tested for automatic skill loading.
+
+**Where the sub-role comes from.** PGMCP returned `chore / research / researcher` for #51. The configured phase decides the operational sub-role. A prompt gives an expected value to check. For example, feature Design returns `designer` and chore Ready selects `implementer`. The workspace override adds a common coordination preamble and handover context to all 39 phases across seven workflows. Comparison with the PGMCP 4.0.0 defaults found no remaining differences in the 78 instruction and handover bodies after removing those additions and blank-line differences. The workspace introduced Co scheduling in issue #1. The defaults already provide sub-roles and handovers.
+
+**Proposed sequence for Co and the receiving Imp**
+
+1. Obtain the outgoing Imp's committed handover and verify that the role has stopped and released the worktree. Arrange each required review separately. On a blocking finding return to the producer. After the applicable GO, have the authorized branch holder perform the native transition, then release the worktree. Keep the reviewed revision distinct from the resulting start revision if workflow state changed.
+2. Resolve the local project with `list_projects`. Use `create_thread` with that project and `environment.type = local`. Avoid a new worktree or a fork of the old dialogue. Include the explicit skill name, original authority reference, expected binding and assignment. End Co's scheduling step at dispatch. Give the new role a read-only startup task first.
+3. The receiving Imp reads the skill and required instructions, calls `get_work_context` first on the assigned connection, then verifies Git status, revision, issue and plan. It compares the actual phase, cycle and `sub_role_hint` with the assignment. A mismatch or missing original evidence stops the affected action. Imp cannot repair a mismatch by relabelling itself or forcing a transition.
+4. Use the actual returned chat identity to inspect the startup response. Co checks the assignment and release before authorizing work in the same chat. A bounded `wait_threads` and targeted `read_thread` can verify a response. Creation, delivery or inactivity alone proves neither readiness nor release. If delivery is uncertain, check the existing task before creating another.
+
+Example initial prompt for the read-only step, with private routing supplied only at runtime:
+
+```text
+Use $pgmcp-imp in this local MyBrain project. Read the Imp skill and protocols.
+Expected assignment: <issue, branch, start revision, phase, cycle, sub-role>.
+Use <verified binding>. Read <original mandate, handover, reviewed sources>.
+Verify get_work_context and Git state. Report actual role and sub-role, scope,
+settled decisions and reasons, open risks, and the next authorized action.
+Flag missing or conflicting evidence. Stop before any write or transition.
+```
+
+**Information continuity.** The outgoing Imp commits the result, rationale, rejected alternatives, owner choices, human consequences and material uncertainty in the appropriate issue artifacts. Use the existing handover to point to those sources, checks, remaining work and the original review outcomes. Keep private references local. Co passes the references without rewriting the substance. The incoming Imp restates what is settled, what remains open and why, with source references. Resolve gaps from the original material or previous role before asking the owner to repeat anything. For example, a new Imp must be able to explain why the earlier Imp-led review route was superseded and why brainstorming still cannot authorize a Decision.
+
+**Remaining fit and limits.** The active configuration has no standalone `research` issue type. For a small coordination question within maintenance scope, a separate `chore` starting in Research is the closest existing fit. Its default plan also includes later phases. The initialization interface exposes justified custom phases. Acceptance of a shortened sequence for research alone has not been demonstrated. A technical or product question needs an appropriate admitted workflow. The epic default still returns `epic-researcher` under Co. The proposed MyBrain procedure must route the substantive question to its own issue and refer back to the reviewed answer. An epic prompt alone cannot change that assignment.
+
+**Verification still needed.** Under explicit authorization compare a plain new chat with an assigned Imp chat in the same verified project, one at a time. Check actual skill and instruction use, native context and recovery of a previously superseded choice. Include an intentionally wrong expected sub-role as a read-only negative case. Verify that the recipient stops and leaves Git and workflow state unchanged. This check is proposed, not executed.
 
 ### Earlier owner-confirmed Co preferences
 
@@ -82,7 +126,7 @@ The owner mentioned Terra as a potentially fast and effective model for Co's mec
 
 For this checkpoint, the owner-directed substantive discussion moves to the existing Imp Researcher context after recording this clarification. The owner described the burden of maintaining multiple conversations. The expected benefit of the revised arrangement is a reduced coordination burden and a clear place to develop and challenge the substance. The owner should be able to discuss, for example, the independent continued use of “Hello World” with the researcher, while Co routes the authorized work and review. Actual effectiveness under the revised arrangement remains to be demonstrated.
 
-### Owner-confirmed direct activation of constitutional QA
+### Earlier position on direct activation by Imp (superseded)
 
 After the move to Imp as Researcher, the owner considered whether coordinating a constitutional assessment required another agent or whether the active Imp could directly activate constitutional QA. The owner accepted direct activation through the active Imp. Imp already has the substantive context and can give the standing independent reviewer access to the original dialogue under the authorized routing arrangement. Avoiding an intermediary is expected to reduce handover losses and cognitive load. This is a reason for the choice; the practical benefit remains to be demonstrated.
 
@@ -90,17 +134,17 @@ The review stays sequential. The active Imp requests the relevant constitutional
 
 This confirmed direction is part of the role discussion. The existing active instructions still govern the technical orchestration until a reviewed instruction change is authorized. No new reviewer, model or runtime mechanism was commissioned by this choice.
 
-### Owner-confirmed Imp responsibility for phase progression
+### Earlier position on phase progression without Co (superseded)
 
 In the subsequent discussion, the owner considered the way PGMCP manages phase transitions and agreed that Co should stay outside the ordinary phase transitions of the active issue. The owner confirmed the proposed division after considering whether Co's verification at every transition would add unnecessary coordination.
 
-The active Imp owns the substantive work and the procedural progression of the active issue. Imp directly requests technical QA and constitutional QA when required, verifies that the relevant independent judgement is available and valid for the actual reviewed revision or outcome, checks the applicable native workflow conditions, and performs the authorized PGMCP phase transition itself. Reviewer independence, exact-revision technical verdicts and constitutional findings retain their separate meaning. An unexecuted required review or unresolved blocking finding prevents the affected progression.
+In this earlier model Imp would both produce the work and arrange phase progression, request both reviews, verify the original judgements, check the native conditions and perform the authorized transition. Reviewer independence, exact-revision technical verdicts and constitutional findings retain their separate meaning. An unexecuted required review or unresolved blocking finding prevents the affected progression.
 
 Native PGMCP transition operations evaluate the configured workflow conditions. The current shared collaboration protocol also establishes a procedural independent-review requirement. A passing native transition check alone supplies no independent verdict. Imp must consult the original authorized QA judgement and retain the owner's substantive decision authority. Direct activation does not change the sequential task boundary.
 
-Co coordinates the issue and Git lifecycle and handles exceptional coordination. The generic policy still assigns Co a role in scheduling progression after review. Reconciling that source and the actual MyBrain orchestration with the owner's chosen boundary is later instruction work.
+The later agreement retains Co's scheduling responsibility after review, including within a single issue.
 
-The expected human benefit is continuity of the owner's single conversation during a phase and less repeated administrative handling. The ability to stop or decline a proposed change, for example a research choice about how to retain “Hello World,” still depends on explicit owner decisions and effective independent assessment. The new phase progression model is agreed for the research direction; its operational effectiveness has yet to be verified.
+The expected human benefit is continuity of the owner's single conversation during a phase and less repeated administrative handling. The ability to stop or decline a proposed change, for example a research choice about how to retain “Hello World,” still depends on explicit owner decisions and effective independent assessment. The owner later reconsidered this division because orchestration could crowd out the substantive work.
 
 ### Existing issue creation procedure retained
 
@@ -156,11 +200,11 @@ Co's advice was to assign generically reusable coordination responsibilities to 
 
 **Owner request.** Provide a dedicated MyBrain constitutional QA skill so a fresh chat can take up the role on its own. The current project has three PGMCP role skills and three matching agent profiles. The constitutional assignment exists in the project agreement, but has no corresponding entrypoint yet.
 
-**Research recommendation.** Give the reviewer a separate MyBrain skill and matching agent profile. The skill should point to the authoritative constitution and review agreement. The profile should make that same role selectable without duplicating its instructions. A fresh chat must establish the assignment, review subject and applicable version. Skill selection alone confers no appointment or technical verdict authority.
+**Owner-confirmed structure.** Give the reviewer a separate MyBrain skill and matching agent profile. The skill should point to the authoritative constitution and review agreement. The profile should make that same role selectable without duplicating its instructions. A fresh chat must establish the assignment, review subject and applicable version. Skill selection alone confers no appointment or technical verdict authority.
 
 Routing every constitutional review through technical QA would add a handover and could delay an early challenge until a technical review exists. For example, the owner can ask what would remain of “Hello World” if the product disappeared before a design has been chosen. Technical QA may flag that concern too. The constitutional reviewer needs direct access to the question and a direct reply route regardless of who notices it. A technical launch relationship alone need not compromise independence, but making technical QA the sole dispatcher or editor of findings would conflict with that access.
 
-The owner requested the skill and raised the choice of agent structure. The separate profile is a recommendation pending that choice. No skill, agent or routing change has been deployed or tested here.
+The owner confirmed a fourth, standalone MyBrain agent role with its own skill, role protocol and profile. Co arranges its activation independently of technical QA. Deployment and verification in a fresh chat are still outstanding.
 
 ### Constitutional start review
 
@@ -172,20 +216,19 @@ This is the independent start finding, not a phase-exit verdict or final review 
 
 ## Questions
 
-- Given mechanical-only Co and substantive work in Imp, who develops the exact formulation and reasoning of a potential MyBrain Decision with the owner? The owner has confirmed that active Imp requests independent QA directly and verifies the required reviews at its own phase transitions. The exact responsibility for durable registration and recording of explicit confirmation still needs clarification.
-- How should the dedicated constitutional skill be exposed in a fresh role context, and how should a later activation check demonstrate direct, independent reporting?
+- The separate Decision register is deferred. Its detailed procedure, including authorship and registration, is outside the present role review.
+- What is the smallest supported research-only issue sequence, and how should a suspended epic refer to its result under one active issue?
 - Which events, interruption/resumption method and exact checkpoints should the eventual working instructions specify? How should a missed handover be detected proportionally without routine polling or duplicate progress administration?
-- How should Decision eligibility, template, authoritative location and existing architecture decisions be reconciled in the current repository while preserving the owner-confirmed distinction?
-- Which specific instructions and portable/local consumers eventually need changes; who will independently review the exact results? How will a fresh selected Co context and a plain context demonstrate activation and restore scope without inherited informal assumptions?
-- Detailed discussion of each remaining role will follow separately. The owner has already specified the constitutional skill requirement.
+- Which changes to MyBrain instructions, configuration and deployment are necessary to give effect to these boundaries while leaving generic PGMCP unchanged?
+- What evidence will verify actual activation and independent reporting in fresh contexts when implementation is authorized?
 
 ## Approved Strategy
 
-The owner authorized this interim Research record. Retain the existing issue creation procedure, keep Co's coordination mechanical and assign substantive work to Imp across issue types. The active Imp is to request independent assessments directly and check them at ordinary phase transitions. Preserve the independent fourth role and record the request for a dedicated constitutional QA skill. Generic PGMCP development is excluded. The current instructions remain in force during discussion. The deployment approach and final maintenance scope await owner approval. Research remains open.
+Retain existing issue creation, native workflow conditions and independent reviews. Co coordinates the issue across phases and activates the reviewers. Imp owns substantive work. Route research arising from Co to a small research issue handled by Imp as Researcher. Keep constitutional QA independent with its own MyBrain entrypoint. Prefer fresh Imp contexts at meaningful boundaries. Inspect existing mechanisms and raise only unresolved changes with the owner. These choices guide Research. Current instructions remain in force pending authorized implementation and review.
 
 ## Expected Results
 
-When the Co discussion resumes, the owner can see which preferences were confirmed, which alternatives remain, the applicable current sources and the independent human-impact concern. The record is durable, public-safe and contains no live chat mappings or private source locations. Future implementation and verification require the owner's remaining decisions and the appropriate independent reviews.
+The owner can distinguish the agreed model, superseded alternatives, actual host capabilities and remaining verification needs. No private routing information belongs in the durable record.
 
 ## Risks
 
@@ -217,6 +260,12 @@ Register only Decisions meeting the owner's durable-value criterion, with future
 - [Portable source and deployment map](<../../../setup/pgmcp/README.md>)
 - [Portable role configuration](<../../../setup/pgmcp/codex-roles.yaml>)
 - [Co role skill](<../../../.agents/skills/pgmcp-co/SKILL.md>)
+- [Imp role skill](<../../../.agents/skills/pgmcp-imp/SKILL.md>)
+- [Imp role protocol](<../../../setup/pgmcp/agents/roles/imp.md>)
+- [Workspace phase instructions](<../../../setup/pgmcp/contracts.yaml>)
+- [Original coordination baseline](<../issue1/research-notes.md#baseline-model-decisive-evidence>)
+- [OpenAI guidance on selecting skills](<https://learn.chatgpt.com/docs/build-skills>)
+- [OpenAI guidance on custom subagents](<https://learn.chatgpt.com/docs/agent-configuration/subagents>)
 - [Issue #51](<https://github.com/MikeyVK/MyBrain/issues/51>)
 
 ## Version History
@@ -228,3 +277,4 @@ Register only Decisions meeting the owner's durable-value criterion, with future
 | 0.3 | 2026-12-19 | Codex (@imp researcher) | Record the owner's agreement that the active Imp can activate the standing independent constitutional reviewer directly, and keep the remaining coordination and review oversight questions open. |
 | 0.4 | 2026-12-19 | Codex (@imp researcher) | Record the owner's agreement that Imp handles required reviews and ordinary PGMCP phase transitions, with Co coordinating at issue level. |
 | 0.5 | 2026-12-19 | Codex (@imp researcher) | Consolidate the Co discussion, retain the established issue creation procedure and separate the requested constitutional skill from the proposed agent structure. |
+| 0.6 | 2026-12-19 | Codex (@imp researcher) | Record renewed Co orchestration, separate constitutional QA, fresh phase contexts and the small research issue boundary for Co. Compare the current Codex and PGMCP interfaces and propose a verifiable handover. |
