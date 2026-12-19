@@ -4,18 +4,28 @@ MyBrain is a project for a sovereign digital brain. Its long-term aim is to conn
 original sources, knowledge, current obligations and authorized execution across
 personal and business contexts.
 
-The first planned release covers owner-hosted storage, source registration and
-synchronization. The [v1 design](docs/development/issue17/design.md) describes
-the architecture. The [delivery plan](docs/development/issue17/planning.md) assigns
-implementation and platform verification to the corresponding issues.
+The [MyBrain constitution](docs/constitution.md) governs further development.
+Start with a small useful experience and a concrete human outcome, chosen with
+the owner. Work proceeds one issue at a time under the
+[sequential working agreement](#agent-collaboration).
+
+The previous development period is closed. Its owner-hosted storage, registration
+and synchronization [v1 design](docs/development/issue17/design.md) and
+[delivery plan](docs/development/issue17/planning.md) are historical records.
+Consult retained research, plans, code and evidence when a current issue needs
+them. Their original status describes that period. Future work requires a fresh
+owner-approved scope.
 
 ## Start here
 
+The issue and research links below retain earlier findings for consultation.
+The constitution and current repository agreements guide new work.
+
 | Read | Purpose |
 | --- | --- |
-| [Development issue index](docs/development/README.md) | Consolidated work and original status for each issue. |
+| [Development issue index](docs/development/README.md) | Historical issue documents and their original status. |
 | [MyBrain constitution](docs/constitution.md) | What people must be free to keep, understand, change and take with them. Start here before development. |
-| [Independent constitutional review](#independent-constitutional-review) | Human impact, independent background review and separate responsibilities. |
+| [Independent constitutional review](#independent-constitutional-review) | Standing independent human-impact role and review moments. |
 | [Foundational principles](docs/architecture/decisions/0001-digital-brain-foundational-principles.md) | Owner-accepted conceptual principles and open design details. |
 | [Discussion map](docs/architecture/digital-brain-discussion-map.md) | Functions and shared aspects for conceptual brainstorming, with discussion coverage. |
 | [Open-source platform candidates](docs/development/issue6/open-source-platform-candidates.md) | Evidence-based platform comparison and proposed synthetic validation. |
@@ -33,7 +43,7 @@ implementation and platform verification to the corresponding issues.
 | [Working agreements](#working-agreements) | Naming, source handling and publication boundaries. |
 | [Git conventions](#git-conventions) | Issues, branches, commits and reviews. |
 | [Agent instructions](AGENTS.md) | Shared PGMCP protocol, roles and workflow entrypoints. |
-| [Agent collaboration](#agent-collaboration) | Mandated Co/Imp/QA interaction and isolated parallel worktrees. |
+| [Agent collaboration](#agent-collaboration) | One active issue and sequential owner, Imp, Co and independent review interaction. |
 | [Quality policy](#quality-policy) | Required documentation/configuration evidence and explicit deferrals. |
 | [Workspace setup](#workspace-setup) | The development harness and local environment. |
 
@@ -85,6 +95,10 @@ the development harness does not choose an application stack.
 ### Research, status and decisions
 
 - Separate observations, source claims, interpretations, proposals and accepted decisions.
+  Report what the person actually experienced, the precise evidence and what remains uncertain.
+- Correct misleading certainty promptly and directly with everyone who received it,
+  including the owner when affected. Preserve the earlier claim, correction and grounds
+  in relevant issue evidence within the chosen privacy boundary.
 - Record document status and revision history with truthful authorship and dates.
 - Keep cross-project public research in `docs/research/public/` and public-safe formal
   phase deliverables in the relevant real issue directory.
@@ -132,7 +146,8 @@ Local private-history backups must never be pushed, attached or mirrored.
 - Use concise English commit messages with a configured type and clear outcome.
   PGMCP owns workflow-specific formatting for governed issue work.
 - Keep commits focused and review their full content before publication.
-- Use separate implementation and independent QA chats as defined in [AGENTS.md](AGENTS.md).
+- Keep one active issue in the single workspace. Use sequential, separate role
+  contexts as defined in [AGENTS.md](AGENTS.md) and the [working model](#agent-collaboration).
 - Do not force-push or merge as a setup shortcut. A privacy-driven history replacement
   requires explicit owner approval and a guarded remote update. Preserve the screened
   replacement until verified; do not retain copies of source material the owner asked to remove.
@@ -141,17 +156,39 @@ Local private-history backups must never be pushed, attached or mirrored.
 
 ## Independent constitutional review
 
-The [MyBrain constitution](docs/constitution.md) governs development from the first proposal. Its [research basis and unfinished UX work](docs/development/issue47/research.md) distinguish commitments from hypotheses and observations. Read both when decisions could change what a person can keep, understand, refuse or carry away.
+The [MyBrain constitution](docs/constitution.md) governs development from the first proposal.
+Its [research basis and recorded UX questions](docs/development/issue47/research.md)
+distinguish commitments from hypotheses and observations. Consult that historical
+research when decisions could change what a person can keep, understand, refuse or carry away.
 
 ### A standing human perspective
 
-Co keeps a separate, owner-appointed constitutional reviewer involved in the background throughout active development, including parallel work. Keep the same independent role across handovers. At start or resumption, confirm who is available and send the proposed human outcome before a solution is fixed. Send changed intentions, material trade-offs, counterexamples and observed results as they arise. Request a fresh judgement before accepting the affected outcome, including a change to the constitution itself. Do not wait for final technical review. A dormant chat provides no coverage. If coverage lapses, Co restores it and obtains the missing review before treating the affected decision as settled.
+The constitutional reviewer (constitutional QA) is a standing, owner-appointed
+independent fourth role alongside Co, Imp and technical QA. Co keeps the same
+reviewer involved across handovers and schedules their work sequentially in the
+single-issue workflow.
+
+Arrange constitutional review at issue start (or resumption when relevant), at a
+material change in intended or actual human consequences, and before acceptance
+of the affected outcome. Include changes to the charter itself. Co supplies the
+proposed human outcome before a solution is fixed, and brings changed intentions,
+material trade-offs, counterexamples and observed results back for review. These
+are constitutional review moments within the existing work and handovers. Co
+obtains the missing judgement when coverage lapses.
 
 Give this reader the applicable charter edition, relevant owner statements, a plain-language account of the proposed and observed experience, a failure case, affected people and an opaque reference to the exact version. State what remains unobserved. Keep private information out of public evidence. Never require source code, design knowledge, test output or a technical verdict to judge a human consequence. The reader may challenge the account and request a direct example or the owner's explanation. Co must not select evidence to hide disagreement.
 
 **Example brief.** I wrote “Hello World”, recorded its origin, then corrected my description. The product disappeared before I could prepare. What can I still recognise, use, correct and continue with a tool I choose? What if only a reference survived? Record separately what the person actually experienced and what remains a promise.
 
-The reader returns the version, relevant article, person and consequence, evidence or missing observation, and any decision for the owner. Distinguish alignment, unresolved uncertainty and conflict. Send the original finding directly to Co and the responsible contributor. Preserve material findings and their resolution in the relevant issue evidence. Revisit changed outcomes. An unresolved conflict goes to the owner before adopting the disputed choice. Silence, a previous judgement on different consequences or a successful build cannot resolve it.
+The reviewer returns the version, relevant article, person and consequence,
+evidence or missing observation, and any decision for the owner. Distinguish
+alignment, unresolved uncertainty and conflict. The reviewer sends the original
+finding directly to the owner, Co and the responsible contributor. When a claim
+has created misleading certainty, promptly correct it with every recipient.
+Preserve material findings and their resolution in the relevant issue evidence.
+Refer an unresolved conflict to the owner before adopting the disputed choice.
+Silence, an earlier judgement on different consequences or a successful build
+cannot resolve it.
 
 ### Separate judgements
 
@@ -163,42 +200,57 @@ The reader returns the version, relevant article, person and consequence, eviden
 | Integrity | Can loss, corruption and unintended change be detected and accounted for, including after recovery? |
 | Independent PGMCP phase review | Is the exact revision supported by the required evidence for this workflow boundary? |
 
-Keep these assignments and findings separate. The constitutional reader holds none of the other roles and gives no technical or PGMCP verdict. The technical responsibilities need their own accountable reviewers and evidence. Co coordinates the work and preserves disagreements. No favourable result in one area cancels a failure or an unknown in another.
+Keep these assignments and findings separate. Constitutional QA holds a distinct
+role context and provides human-impact judgements. Technical QA retains authority
+for technical and PGMCP GO/NOGO at the existing review boundaries. The technical
+responsibilities need their own accountable reviewers and evidence. Co
+coordinates the work and preserves disagreements. No favourable result in one
+area cancels a failure or an unknown in another.
 
-This is an event-driven duty performed by people and agents under the owner's routing authority. Repository instructions cannot start a background process, grant chat permissions or keep a session alive. Keep host-specific routing outside Git.
+The owner authorizes role routing. Repository instructions cannot start a
+background process, grant chat permissions or keep a session alive. Keep
+host-specific routing outside Git.
 
 ## Agent collaboration
 
-[Shared collaboration policy](setup/pgmcp/agents/collaboration.md) defines
-interactive operation and owner-mandated coordinated execution. Co coordinates
-the issue graph and role assignments, delegates technical installation/work to
-Imp, and requests independent QA at required phase boundaries. QA returns
-revision-bound GO/NOGO to the authorized participants; producer preflight remains
-findings-only. One context keeps one role.
+MyBrain uses PGMCP's [shared collaboration policy](setup/pgmcp/agents/collaboration.md)
+with a stricter project-specific working agreement. PGMCP supports several
+admitted worktrees and coordinated parallel execution. MyBrain uses one worktree,
+one active issue and one executing agent role at a time. Schedule role tasks
+sequentially, including independent reviews, and finish or pause the current
+assignment before starting another. This applies to delegated work and issue
+handling as well.
 
-Every worktree requires its own PGMCP server instance and correctly bound
-connection with a distinct name for each admitted worktree. Each worktree may
-have its own independent QA context. At most one mutating Imp, including delegated
-implementation workers, may be active per worktree. Co manages assignment/release and serializes shared
-integration actions. Different admitted worktrees can run their own Imp in parallel.
-Co reconstructs durable progress from Git and existing workflow/planning evidence;
-overviews are disposable. Live agent/tool status governs safe handoff. The original
-independent QA-chat verdict suffices at required review boundaries; no additional
-Co progress register, verdict store or technical QA gate is required.
+| Role | Responsibility |
+| --- | --- |
+| Owner | Works directly with Imp on the active issue, decides the desired outcome, scope and consequential choices, and accepts or declines results. |
+| Co | Guards owner decisions, scope and sequence, maintains the issue lifecycle, confirms exclusive assignment and schedules the independent reviews. |
+| Imp | Executes the current authorized PGMCP phase, provisions the required local environment, and provides precise results and limits directly to the owner and Co. |
+| Technical QA | Independently verifies the exact revision and evidence and returns the original GO/NOGO at required PGMCP review boundaries. |
+| Constitutional QA | Independently assesses the human consequences at the [constitutional review moments](#independent-constitutional-review) and reports directly to the owner and involved roles. |
+
+Keep a separate context for each agent role. The owner appoints the independent
+reviewers or explicitly delegates their appointment under the shared policy.
+Producer preflight provides findings only. Co checks that the current role has
+finished its active task and released any mutation authority before the next
+role starts. Use the existing PGMCP entrypoints and evidence for the active issue.
+
+Use the single workspace's verified PGMCP connection and its bound server data.
+Co derives progress from Git and existing workflow/planning evidence, with live
+agent/tool status for safe handover. The original independent QA verdict on the
+exact revision suffices for the existing technical review boundary. The
+constitutional findings and owner decisions belong in the relevant issue evidence.
+Keep host-specific routing outside Git.
 
 The [portable deployment map](setup/pgmcp/README.md) identifies reviewed generic
 sources, the PGMCP 4.0.0 phase-instruction override and local Codex role consumers.
-Version generic sources under setup/pgmcp; deploy exact reconciled copies to each
-worktree's .pgmcp. Keep actual host paths, chat IDs and credentials local. Rebase
-reviewed workspace changes when upgrading package sources; do not silently replace
-them with an older packaged protocol.
+Version generic sources under setup/pgmcp and reconcile their deployment in the
+workspace's .pgmcp. Keep actual host paths, chat IDs and credentials local.
+Preserve these project-specific agreements across upgrades.
 
-A short owner prompt may select the documented autonomous local product profile.
-It delegates bounded local work and role routing, with installation executed by
-Imp. Public deployment, spending, push/PR publication, merge and closure need
-explicit scoped authority. Host permissions and tool-specific authorization remain
-in force. The current issue documents this model; it does not establish live
-multi-worktree isolation, a technical writer lock or guaranteed unattended delivery.
+Owner-mandated autonomous local work remains subject to this sequential agreement.
+Public deployment, spending, push/PR publication, merge and closure need explicit
+scoped authority. Host permissions and tool-specific authorization remain in force.
 
 ## Quality policy
 
@@ -262,8 +314,10 @@ The initialized server root is `.pgmcp`. Codex reads workspace registration from
 `.codex/config.toml`; `GITHUB_TOKEN` comes from the host environment. Machine paths,
 installation narratives, verification logs and private recovery bundles stay local.
 
-Use separate chats with `$pgmcp-co`, `$pgmcp-imp` and `$pgmcp-qa`. Read the complete
-shared source protocols through [AGENTS.md](AGENTS.md) before governed issue work.
+Use separate role contexts with `$pgmcp-co`, `$pgmcp-imp`, `$pgmcp-qa`
+and the owner-appointed constitutional reviewer. Follow the
+[sequential working agreement](#agent-collaboration) and read the complete shared
+source protocols through [AGENTS.md](AGENTS.md) before governed issue work.
 A fresh workspace must provision the pinned harness and deploy its shared instruction
 sources; copied configuration filenames alone do not establish an active connection.
 
