@@ -4,7 +4,7 @@
 
 **Status:** Partial evidence for independent review
 
-**Version:** 1.1
+**Version:** 1.2
 
 **Last Updated:** 2026-12-19
 
@@ -99,8 +99,8 @@ The owner authorized Co after release to create and verify only `type:research` 
 
 The owner deemed a separate temporary client trial unnecessary. No outage was induced. Neither failed startup nor mid-task loss and recovery has been observed. The earlier child restart does not establish either outcome. If an interruption occurs, use the [recovery agreement](../../../README.md#starting-and-resuming-a-role).
 
-1. For a future authorized exercise, first record the assigned revision, clean status, branch, issue, phase, role, applicable decisions and last completed operation in the handover. Confirm no write is pending, an independent recovery route is available and the actual project registration will remain intact.
-2. At startup with an unavailable required connection, check whether the client blocks before work and what the owner sees. If the role never starts, only the host or coordinator can provide notice. During work, a failed live call must stop execution without fallback. Report the last confirmed result and any uncertain effect. Do not retry a write on assumption.
+1. At startup with an unavailable required connection, check whether the client blocks before work and what the owner sees. If the role never starts, only the host or coordinator can provide notice.
+2. On loss of the live connection during work, stop without fallback and notify Co and the owner. Identify the last confirmed operation and any uncertain effect. Do not retry a write on assumption.
 3. On restored service, start with live context. Recheck assignment, roots, plan, status, revision and any interrupted external operation against the original evidence. Reconcile differences through Co before proceeding. Explain what happened, what remains uncertain and what can still be stopped. Recover the declined “Hello World” proposal from the original account without asking the owner to refuse again. Failure to recover the decision leaves the proposed action unauthorized.
 
 ## Integration reserved for real research
@@ -114,6 +114,12 @@ The owner selected the next genuine investigations for both routes. Keep both re
 5. Follow [end-issue](../../../setup/pgmcp/agents/workflows/end-issue.md). Verify merge reachability and unchanged parent workflow files before cleanup. On resumption verify the parked issue, phase, revision, review validity and prior refusal. If anything unexpected landed, stop and refer the actual diff to Co and the owner for a separately authorized correction.
 
 ## Deferred Work
+
+### Evidence at the next actual interruption during work
+
+On 2026-12-19, after technical review of `5d5e9b5`, the owner explicitly deferred evidence of stopping and resuming after loss of PGMCP during ongoing work until the next real occurrence. Do not simulate an outage for #51. This decision is separate from the earlier startup decision. The [recovery procedure](#recovery-procedure-and-evidence-limits) remains in force. Safe stopping, preservation of earlier choices and recovery remain unverified.
+
+At that occurrence, the acting role should give Co and the owner a public-safe account of the last confirmed action, what stopped, what the owner was told and what remained uncertain. After reconnection, record the checks and actual outcome before resuming, including whether any action was repeated or a prior refusal had to be restated. Keep any unobserved part open for independent assessment.
 
 ### Upstream research workflow
 
@@ -129,3 +135,4 @@ Co tracks the owner-requested PGMCP issue for PR and closeout after MyBrain revi
 | --- | --- | --- | --- |
 | 1.0 | 2026-12-19 | Codex (@imp validator) | Record the fresh validator start, branch checks, routing evidence and remaining trials. |
 | 1.1 | 2026-12-19 | Codex (@imp validator) | Record seven start trials, the repeated consent request, complete label inventory, owner choices and recovery and integration checks. |
+| 1.2 | 2026-12-19 | Codex (@imp validator) | Record the owner’s decision to collect evidence at the next real interruption during work. |
