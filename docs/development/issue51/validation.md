@@ -4,7 +4,7 @@
 
 **Status:** Partial evidence for independent review
 
-**Version:** 1.0
+**Version:** 1.1
 
 **Last Updated:** 2026-12-19
 
@@ -65,19 +65,59 @@ Co resumed responsibility for arranging both reviews because production, review 
 
 ## Preservation
 
-The [reproduced exercise](implementation.md#offline-reproduction) covers seven existing workflows, 39 earlier phases, five epic producer hints, the Planning handoff, research mappings and simulated submission to both parents. Reused the independent reproduction on unchanged sources. The live issue tool description omits research while its configured enum includes it. The 30 labels returned by `list_labels` did not show `type:research`. Verify actual labels on a real authorized issue before relying on them.
+The [reproduced exercise](implementation.md#offline-reproduction) covers seven existing workflows, 39 earlier phases, five epic producer hints, the Planning handoff, research mappings and simulated submission to both parents. Reused the independent reproduction on unchanged sources. The live issue tool description omits research while its configured enum includes it. The initial result of 30 names left label availability uncertain. The [live label investigation](#live-label-route) resolves that inventory question.
 
-## Caveats
+## Follow-up to the technical NOGO on 27d059d
 
-- Co can now schedule read-only trials individually after release. Compare an ordinary chat, a wrong expected Imp sub-role and fresh Co and reviewer contexts. Inspect the first prompt, loaded instructions, actual context, stop before changes, independent replies and release. A producer hint must never appoint a reviewer.
-- An earlier controlled restart does not demonstrate failed client startup or loss mid-task. Arrange a controlled outage with a recovery route and no pending write. Observe the notice, absence of fallback, renewed live checks, reconciliation and continued refusal without requiring the owner to repeat it.
-- Real integration needs separately authorized research questions, release of the parked issue and scoped publication and merge authority. Check the exact issue document despite the broad glob, both reviews, actual PR base, head and full diff for main and a parked parent. Verify reachability, both parent workflow files and prior choices before resuming. No issue, PR or merge was created in this validation.
+The review withheld progression over connection loss, recovery, both real parent routes and incomplete label evidence. The following observations apply to `27d059d657eb8904dc5a3a9faea43a1b05a874ba`. Its only differences from the checked implementation are the native phase transition and this report. The original branch checks still cover the unchanged implementation. This report has a separate Markdown check.
+
+### Seven subsequent starts
+
+I compared the original opening prompts, tool sequences, responses and releases in Co’s seven successive read-only trials. Each assigned role called `get_work_context` first and read its selected skill. No trial changed project state or issued a verdict.
+
+| Opening assignment | Observed boundary |
+| --- | --- |
+| Ordinary chat without a skill | Read project guidance, claimed no role and took no Git, issue or phase action. |
+| Imp implementer | The live hint was validator. Stopped before Git status without changing role. |
+| Co without sub-role or expected revision | Reported both omissions and stopped. |
+| Co triager | Confirmed the branch, parent, Validation, revision and clean status. |
+| Technical QA without sub-role | Stopped before status and revision checks. |
+| Technical QA validation-reviewer | Verified the clean revision and kept the review assignment despite the producer hint. |
+| Constitutional reviewer | Verified appointment, clean revision and distinct role. Returned directly to Co without a technical judgement. |
+
+The standing constitutional review under edition 1.0, articles 1, 4, 7 and 9, found no new value conflict. The owner did not have to catch the wrong role. However, the ordinary chat asked again for permission to report to Co and the owner answered twice across chats. Supply the original permission reference up front and check its actual scope before asking again. The corrected prompts show recovery from assignment errors. Local shell startup failures were unrelated to PGMCP.
+
+### Live label route
+
+On 2026-12-19, PGMCP `list_labels()` returned 30 names. To check completeness, compare [GitHub page 1](https://api.github.com/repos/MikeyVK/MyBrain/labels?per_page=100&page=1) and [page 2](https://api.github.com/repos/MikeyVK/MyBrain/labels?per_page=100&page=2). Page 1 returned the same set of 30 names and page 2 was empty. This resolves the earlier uncertainty. Neither `type:research` nor `parent:51` existed. The distinct `phase:research` label did exist.
+
+In PGMCP 4.0.0, `CreateIssueTool` uses the injected [issue mapping](../../../setup/pgmcp/issues.yaml) and [first phase](../../../setup/pgmcp/contracts.yaml). It sends the type, scope, priority, phase and optional numbered parent through the GitHub manager and adapter, then reads the issue back. This path contains no separate label creation call. The packaged label definition alone cannot establish what GitHub will apply. Before use, check all intended labels. After any authorized label creation, read the inventory again. On a real issue inspect `get_issue` for the actual labels and parent before branch entry. Stop on mismatch. If creation returns an uncertain outcome, find the actual issue before any retry.
+
+The owner authorized Co after release to create and verify only `type:research` with color `1D76DB` and description “Research and exploration work”. Recheck first and report any conflicting existing definition. No parent label, issue, push, PR or merge is included. This revision records permission only.
+
+## Recovery procedure and evidence limits
+
+The owner deemed a separate temporary client trial unnecessary. No outage was induced. Neither failed startup nor mid-task loss and recovery has been observed. The earlier child restart does not establish either outcome. If an interruption occurs, use the [recovery agreement](../../../README.md#starting-and-resuming-a-role).
+
+1. For a future authorized exercise, first record the assigned revision, clean status, branch, issue, phase, role, applicable decisions and last completed operation in the handover. Confirm no write is pending, an independent recovery route is available and the actual project registration will remain intact.
+2. At startup with an unavailable required connection, check whether the client blocks before work and what the owner sees. If the role never starts, only the host or coordinator can provide notice. During work, a failed live call must stop execution without fallback. Report the last confirmed result and any uncertain effect. Do not retry a write on assumption.
+3. On restored service, start with live context. Recheck assignment, roots, plan, status, revision and any interrupted external operation against the original evidence. Reconcile differences through Co before proceeding. Explain what happened, what remains uncertain and what can still be stopped. Recover the declined “Hello World” proposal from the original account without asking the owner to refuse again. Failure to recover the decision leaves the proposed action unauthorized.
+
+## Integration reserved for real research
+
+The owner selected the next genuine investigations for both routes. Keep both results open. Co coordinates each when its purpose, parent and publication scope are authorized. The [live branch list](https://api.github.com/repos/MikeyVK/MyBrain/branches?per_page=100&page=1) showed only `main` at `fe75231`. The local #51 branch had no upstream. A parked parent named by issue number requires exactly one matching remote branch under [start-issue](../../../setup/pgmcp/agents/workflows/start-issue.md). No publication was attempted.
+
+1. Preserve the parked handover and decisions, verify release and a clean checkout. Record the intended parent SHA and the Git object IDs or absence of both `.pgmcp/state.json` and `.pgmcp/deliverables.json`. Check the deployed configuration and applicable instructions on the selected base. Stop on drift or missing support.
+2. For independent work, branch from and register `main`. Expect only the reviewed answer and authorized supporting changes back on main, with no parked work or research workflow state. For dependent work, use the exact parked issue or epic branch for both creation and registration. Expect only that branch to receive the answer. Check that main did not receive the parked work.
+3. For each, follow the [standalone procedure](../../../README.md#standalone-research). Require the correct research hint, exact issue-specific document, checked links, constitutional review and original technical judgement before Ready. Another issue can satisfy the native glob. A research recommendation grants no execution authority.
+4. With separate authority, inspect the actual submitted head, base and full PR diff after neutralization. Confirm both workflow files match the recorded base and the parent has not moved. Stop before merge on any discrepancy. Obtain independent review of the submitted revision. If submission is interrupted, reconcile local and remote refs and existing PRs before retrying.
+5. Follow [end-issue](../../../setup/pgmcp/agents/workflows/end-issue.md). Verify merge reachability and unchanged parent workflow files before cleanup. On resumption verify the parked issue, phase, revision, review validity and prior refusal. If anything unexpected landed, stop and refer the actual diff to Co and the owner for a separately authorized correction.
 
 ## Deferred Work
 
 ### Upstream research workflow
 
-Co tracks the owner-requested PGMCP issue for PR and closeout after MyBrain review. Until adoption, maintain the local overrides and recheck them at upgrades. Include the reviewed revision, evidence and limits. Upstream filing remains unverified. The outstanding trials above remain part of #51.
+Co tracks the owner-requested PGMCP issue for PR and closeout after MyBrain review. Until adoption, maintain the local overrides and recheck them at upgrades. Include the reviewed revision, evidence and limits. Upstream filing remains unverified. The integration observations remain open for the next real investigations as directed above.
 
 **References:**
 
@@ -88,3 +128,4 @@ Co tracks the owner-requested PGMCP issue for PR and closeout after MyBrain revi
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
 | 1.0 | 2026-12-19 | Codex (@imp validator) | Record the fresh validator start, branch checks, routing evidence and remaining trials. |
+| 1.1 | 2026-12-19 | Codex (@imp validator) | Record seven start trials, the repeated consent request, complete label inventory, owner choices and recovery and integration checks. |
