@@ -1,0 +1,153 @@
+<!-- pgmcp:v1 id=research pv=1.0.0 pf=MBj0BrCWRmEii6mk sf=WI5iXHBKVOU91bYE -->
+
+# Research — agent roles, activation and ownership
+
+**Status:** INTERIM — Co role discussion ongoing
+
+**Version:** 0.1
+
+**Last Updated:** 2026-12-19
+
+## Purpose
+
+Preserve the discussion to date so the owner can continue examining Co's role without losing the grounds or status of earlier choices.
+
+## Scope In
+
+Issue #51 Research, this interim record of the Co discussion only. The owner and Co continue the discussion directly; Imp records the agreed material in the registered chore branch. The current baseline is main at fe7523165cd6dbf077f86971e1e504ebf63b52b0.
+
+## Scope Out
+
+Role instruction edits, changes to generic PGMCP or Codex configuration, new PGMCP issues, creating a Decision log or template, product work, parallel execution, elaboration of the other roles, publication and phase progression. No final Research or implementation authority is inferred from this interim record.
+
+## Problem Statement
+
+The current MyBrain agreements require a single active issue, sequential role execution, hands-on owner involvement and a separate constitutional reviewer. The deployed generic PGMCP Co protocol and Codex role profiles have broader coordination capabilities. The discussion must establish the desired responsibilities, distinguish project rules from reusable PGMCP behaviour, and establish reliable role activation before instruction changes are considered.
+
+## Goals
+
+- Record the owner's confirmed position on Co, its initiative and intervention limits, information transfers and responsibility for coherent project documentation.
+- Distinguish confirmed working agreements from proposals, independent constitutional findings and unresolved questions.
+- Identify the current authoritative instruction sources, their consumers and the boundary of observed Codex activation.
+
+## Background
+
+The owner approved the sequential agreement in #49 and asked to discuss the roles individually, starting with Co. The owner noticed the discussion was taking place while main was checked out and requested the registered issue branch before permanent research edits. Co reported that no direct main commit had been made. The owner then explicitly authorized Imp to preserve the interim findings in Research, before returning to the Co discussion. This is the first concrete use of that division of labour for a role review.
+
+## Findings
+
+### Owner-confirmed Co role
+
+The letters below refer to distinct questions from the discussion. They carry meaning only within their respective options.
+
+| Question and alternatives discussed | Owner's confirmed direction |
+| --- | --- |
+| Position relative to the owner. A: process facilitator with owner-led initiative; B: director with shared initiative, advisory priorities and direct owner–Imp cooperation; C: project manager with initiative and decisions delegated within the mandate. | B is closest. Co is a critical sounding board who sees the whole, maintains the coherence of decisions and directs the development process. The owner retains substantive direction and works directly with Imp. Co advises and challenges; the owner decides. |
+| When Co is informed. A: on request; B: at fixed process moments; C: on relevant events. | C supplemented by B. Relevant substantive changes, decisions, new findings and deviations need active transfer; handovers and phase boundaries supply fixed cross-checks. The owner expects agents to take responsibility for informing one another. |
+| A deviation from an existing decision. A: register the new choice; B: discuss its consequences before processing it; C: temporarily pause affected work when there are material consequences. | C. Co identifies the implications of the deviating decision and can temporarily stop execution when necessary. The final substantive choice remains with the owner. |
+| Responsibility for project documentation. A: Imp updates the relevant material, Co checks consistency; B: Co maintains overarching documents itself; C: Co ensures completeness and coherence, with the responsible role maintaining the actual material. | C. Co ensures completeness and coherence of project documentation and sees that the responsible role records the reasoning leading to decisions. |
+| Identity and location of decisions. A: decisions within issue/phase documents; B: a register for every decision; C: one authoritative record and central retrieval. | The owner sharpened C: a Decision is an independent information object, with its own identity, history and relations to multiple issues and documents; record it once centrally where it deserves independent existence. |
+| When a potential Decision becomes valid. A: only the owner initiates registration; B: Co identifies and formulates a potential decision and asks the owner to confirm it; C: Co registers clear choices independently and asks only about doubtful cases. | B. Co recognises and formulates the proposal for explicit owner confirmation before it becomes valid. |
+
+The owner's responses establish the direction of these agreements for later instruction work. They do not settle the entire Co role or authorize independent publication of new Decisions.
+
+### Advice on communication and intervention
+
+Co proposed an event-driven handover at meaningful events rather than reporting every technical action, coupled with checks at existing handovers and phase boundaries. The examples distinguish information (a relevant result or blocker), consultation (a new approach, potential inconsistency or scope pressure) and decision-required events (a material scope, design or constitutional conflict or an irreversible consequence). The categories and exact event threshold are proposed procedural detail. The owner confirmed the event-and-fixed-moment principle and asked for direct role-to-role coordination so the owner can concentrate on the work.
+
+Co advised that an intervention should identify the earlier decision, the proposed departure and its consequences, distinguish a deliberate change from an unintended departure, pause only the affected work, and return the substantive choice to the owner before resumption through the agreed workflow. The precise intervention and resumption mechanics remain to be settled. The existing independent technical review and constitutional review retain their own authority. This does not imply a technical runtime stop mechanism or permission to interrupt someone else's work outside the project agreement.
+
+For project memory, Co proposed keeping current documents coherent, traceable and up to date, including alternatives and the reasons for rejected or superseded choices. The responsible author maintains the appropriate source. This avoids collecting repeated copies of one decision or treating historical research as current scope.
+
+### Working instructions and durable Decisions
+
+The discussion distinguishes three sources of authority.
+
+| Source | Owner-confirmed boundary |
+| --- | --- |
+| Constitution | The highest substantive standard for MyBrain. A Decision must be compatible with it. If the owner nevertheless wants a conflicting Decision, the constitution must first be explicitly revised in accordance with its own terms. |
+| Working instructions | Put operational and procedural agreements in their authoritative active instructions where they can be expressed unambiguously, including agent responsibilities, communication and PGMCP practices. Their Git history remains available. |
+| Decisions | Independent, MyBrain-specific, durable and overarching project choices with standalone value outside the originating issue or tool instructions. One authoritative record carries identity, history and relationships. Assess constitutional compatibility independently before the owner's explicit confirmation and durable registration. |
+
+An earlier Co suggestion to build generic decision management in PGMCP was declined for now. The owner prefers a project-specific procedural arrangement with a decision template and versioned folder if needed; no generic PGMCP development issues are requested. The detailed template, exact location, mandatory fields and registration workflow still need examination. Co proposed a possible `docs/decisions/` location, one file per Decision and links to the relevant sources; those are proposals. Existing architecture decisions need to be considered when settling the source boundary. The proposed `docs/decisions/` directory was absent at this checkpoint, and the discovered native scaffold schema does not expose a dedicated Decision template. This note creates neither.
+
+The seven labels D-0001 through D-0007 were brainstorming identifiers introduced by Co. Under the owner's later distinction, all seven belong to possible working instructions: Co's position, communication, temporary intervention, documentation responsibility, decision identity and confirmation procedure, and decision-log handling. They are retained here only as the history of the discussion, with no Decision registration or numbering commitment.
+
+### Current instructions and activation evidence
+
+The existing generic Co role protocol is version 1.3. Its owned-branch epic mode permits epic research, planning, design, coordination, documentation and release work within approved non-production surfaces. Background coordination covers issue and backlog handling, assignment, QA routing and lifecycle coordination, with child production code and tests assigned to Imp. Its startup requires a native context check and restores progress from Git and actual role/task state. It supports concurrent distinct worktrees under the generic policy.
+
+The current MyBrain agreement introduced by #49 requires one worktree, one active issue and one executing agent role including sequential reviews. The project already specifies direct owner–Imp interaction and standing independent constitutional QA. Those rules apply here even though the generic sources and local Co activation metadata still describe per-worktree assignment and parallel capacity. Neither edits to a shared source nor an upstream change are necessary for this research checkpoint.
+
+| Layer | Current authority and consumer | Research finding |
+| --- | --- | --- |
+| Project charter and agreements | Constitution, AGENTS.md and README | Establish the human principles and stricter MyBrain working model. The handbook links the existing PGMCP procedures. |
+| Reusable PGMCP role and workflow | Versioned Co role, collaboration policy and contracts under setup/pgmcp; local .pgmcp consumers | Portable and deployed Co and collaboration files were byte-identical on readback. Generic role capabilities are broader than current project scheduling. Co's authority to produce epic artifacts is an unresolved question in the MyBrain discussion. |
+| Skill selection | Versioned pgmcp-co skill | Selects a Co role and directs it to read the complete effective protocol. A plain chat or its display name supplies no role-specific appointment or activation evidence. |
+| Codex role metadata and host binding | Versioned codex-roles.yaml, locally deployed TOML and configured single-workspace PGMCP connection | Readback found the three generic role profiles and matching Co instruction text. Physical launch configuration and routing are local-only. The Co profile still describes a mutating Imp slot per worktree. No separate constitutional skill or custom role profile was present in the inspected project entrypoints. Its standing reviewer already exists under the owner's agreement. |
+| Chat transfer and live execution | Existing authorized Codex role contexts and tool state | Co previously inspected host affordances for reading, targeted retrieval, sending, activating and bounded waiting on other chats. Communication remains subject to consent and sequential scheduling. Availability, delivery and role activation are distinct; event recognition and permanent background listening were not established. |
+
+Co reported a previous temporary plain-session observation in which AGENTS.md appeared as a loaded instruction source, the eight PGMCP skills were discovered, and multi-agent mode required an explicit request. That report has a limited evidence scope. It establishes neither full activation of each custom role nor the effectiveness of the proposed communication procedure. This checkpoint inspected the current Co sources and role registration without launching a fresh role. The active native get_work_context confirmed issue #51, branch chore/51-review-agent-roles, Research, parent main; the initial Git status contained only the two new native issue-state artifacts.
+
+Co's advice was to assign generically reusable coordination responsibilities to PGMCP, project-specific authority and constitutional review to MyBrain, and actual chat selection, profile deployment, routing and availability checks to Codex. The owner's confirmed scope currently limits implementation consideration to MyBrain. Any upstream proposal would be a separate later owner choice.
+
+### Constitutional start review
+
+The standing independent constitutional reviewer assessed baseline fe75231 under constitution 1.0, articles 1, 4 and 9. The owner must be free to brainstorm. An expressed thought, silence or recorded suggestion is not consent or an execution assignment. A temporary Co pause preserves the owner's power to choose. The record must keep proposals, open questions and explicit decisions recognisable as distinct categories.
+
+The human consequence is that the owner can explore ideas safely, see where a proposed change affects their earlier choices, and challenge the advice without losing control. For example, an informal suggestion to store the text “Hello World” in a database can trigger consultation about the consequence for independent continued use; it authorizes neither a storage change nor a claim that the original text would survive. This example was discussed hypothetically. No product behaviour was exercised. The relevance of this example is the ability to decline the suggestion while the original choice and uncertainty remain visible.
+
+This is the independent start finding, not a phase-exit verdict or final review of the still-evolving role arrangement.
+
+## Questions
+
+- May Co produce substantive research, architecture, design and planning (including its existing epic-owned authority)? The latest discussion identified A (Co as director, Imp produces), B (Co as architect/planner, Imp researches/designs) and C (Co as epic owner, close to the generic current model). Co prefers A; the owner has not chosen.
+- Which events, interruption/resumption method and exact checkpoints should the eventual working instructions specify? How should a missed handover be detected proportionally without routine polling or duplicate progress administration?
+- How should Decision eligibility, template, authoritative location and existing architecture decisions be reconciled in the current repository while preserving the owner-confirmed distinction?
+- Which specific instructions and portable/local consumers eventually need changes; who will independently review the exact results? How will a fresh selected Co context and a plain context demonstrate activation and restore scope without inherited informal assumptions?
+- The other roles will be discussed individually with the owner after Co; their detailed responsibilities are outside this interim checkpoint.
+
+## Approved Strategy
+
+The owner has confirmed a bounded Research checkpoint on the registered issue branch, with the current generic PGMCP implementation and MyBrain project instructions preserved during discussion. Durable project Decisions and procedural instructions need distinct authoritative homes; use the existing MyBrain-specific procedural facilities when later authorized. Generic PGMCP development is excluded at present. The substantive production boundary for Co, detailed activation/communication changes and final maintenance strategy remain undecided. This partial approval does not close Research.
+
+## Expected Results
+
+When the Co discussion resumes, the owner can see which preferences were confirmed, which alternatives remain, the applicable current sources and the independent human-impact concern. The record is durable, public-safe and contains no live chat mappings or private source locations. Future implementation and verification require the owner's remaining decisions and the appropriate independent reviews.
+
+## Risks
+
+### A brainstorm or an agent's summary could be mistaken for a binding Decision.
+
+Preserve the explicit confirmation boundary and distinguish proposals, evidence and open questions; arrange independent constitutional review before Decision acceptance.
+
+**Consequence:** The owner could lose the ability to reconsider a suggestion before action.
+
+### Generic parallel/epic capabilities or a stale chat profile could be interpreted as current project authority.
+
+Identify source ownership and actual activation, retain current sequential constraints and settle the epic boundary before edits.
+
+**Consequence:** Unwanted work, role overlap or reduced owner control.
+
+### A centralized decision record could duplicate authoritative procedural instructions or turn incomplete historical work into a new agenda.
+
+Register only Decisions meeting the owner's durable-value criterion, with future work authorized independently.
+
+## Related Documents
+
+- [Constitution](<../../constitution.md>)
+- [Current project working agreement](<../../../README.md#agent-collaboration>)
+- [Independent constitutional review](<../../../README.md#independent-constitutional-review>)
+- [Workspace instructions](<../../../AGENTS.md>)
+- [PGMCP Co role (portable source)](<../../../setup/pgmcp/agents/roles/co.md>)
+- [PGMCP collaboration policy](<../../../setup/pgmcp/agents/collaboration.md>)
+- [Portable source and deployment map](<../../../setup/pgmcp/README.md>)
+- [Portable role configuration](<../../../setup/pgmcp/codex-roles.yaml>)
+- [Co role skill](<../../../.agents/skills/pgmcp-co/SKILL.md>)
+- [Issue #51](<https://github.com/MikeyVK/MyBrain/issues/51>)
+
+## Version History
+
+| Version | Date | Author | Changes |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-19 | Codex (@imp researcher) | Record the owner-confirmed Co discussion, current instruction sources, constitutional start review and open questions for issue #51. |
