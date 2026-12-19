@@ -3,7 +3,7 @@
 # PGMCP collaboration sources and Codex deployment
 
 **Status:** MAINTAINED — independent review pending  
-**Version:** 1.3
+**Version:** 1.4
 
 **Last Updated:** 2026-12-19
 
@@ -46,9 +46,16 @@ both local artifacts and restricts submission to Ready.
 Set `enabled = true` and `required = true` in the local `[mcp_servers.pgmcp]`
 table. Preserve command, roots, timeouts and environment. Reload the host for
 registration changes. Verify the four roles in separate fresh authorized chats,
-one at a time. Compare a plain chat, a wrong expected producer hint and unavailable
-startup. After reconnect, check scope and progress before retrying anything.
-Server reload alone cannot establish client startup or existing chat instructions.
+one at a time. Compare a plain chat and an assignment with the wrong producer
+hint against the [observed starts](../../docs/development/issue51/validation.md#seven-subsequent-starts).
+Supply the original permission reference for the return route so the recipient
+can check its scope without asking the owner again.
+
+A required connection can block a chat before the role can notify the owner.
+What the owner sees in that case remains unobserved. A successful reload
+cannot establish how a client handles an unavailable server. For loss during
+work, follow [project recovery](../../README.md#starting-and-resuming-a-role)
+and collect [evidence at the next real interruption](../../docs/development/issue51/validation.md#evidence-at-the-next-actual-interruption-during-work).
 
 For initial absent deployment files, use scaffold_artifact where supported and safe_edit_file for existing guarded edits. A host-format setup operation needed outside admitted artifact families must remain explicitly within the owner's deployment assignment. TOML edits have no configured native pre-write validator here: report mode may write them with validation=not_executed; parsing and source comparison must be recorded separately, never reported as a native quality pass.
 
@@ -118,10 +125,10 @@ Updating source files does not retroactively replace an already loaded developer
 For an authorized fresh Imp, fill in the assignment at runtime.
 
 > $pgmcp-imp researcher. Read the skill and project instructions. Call get_work_context
-> first on the verified binding. Compare the assigned issue, branch, revision, phase,
-> cycle and sub-role. Report any discrepancy and stop before acting.
+> first on the verified binding. Compare the assigned issue, parent, branch,
+> revision, phase, cycle and sub-role. Report any discrepancy and stop before acting.
 
-Include the original mandate, sources, evidence, limits and return route. Apply
+Include the original mandate, sources, evidence, limits, release and authorized return route. Apply
 [project startup](../../README.md#starting-and-resuming-a-role) and retain original
 review evidence. Discovery or message delivery alone cannot verify activation.
 
@@ -140,3 +147,4 @@ review evidence. Discovery or message delivery alone cannot verify activation.
 | 1.1 | 2026-10-21 | @imp documenter | Require per-participant connection activation/read-back and distinguish narrow own-session refresh from Imp-only setup/repair. |
 | 1.2 | 2026-10-22 | @imp documenter | Document named worktree bindings, per-worktree QA pairs, Git-derived monitoring and existing procedural chat verdicts. |
 | 1.3 | 2026-12-19 | @imp implementer | Map the MyBrain role limits, fourth profile, startup and standalone research overrides. |
+| 1.4 | 2026-12-19 | Codex (@imp documenter) | Clarify launch and return instructions and distinguish observed starts from outage evidence. |

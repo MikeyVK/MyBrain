@@ -272,9 +272,17 @@ with the owner at a time.
    `git_status`, plan, original decisions and verdicts before acting.
 3. On mismatch, missing evidence or connection loss, stop and notify Co and the
    owner. Use no fallback or forced transition. After recovery repeat the checks,
-   reconcile any interrupted operation and explain what happened, what remains
-   and which choices still hold before resuming under verified assignment.
+   identify the last confirmed action and establish the effect of any interrupted
+   operation before retrying it. Explain what happened, what remains uncertain,
+   what can still be stopped and which choices still hold. Resume only under
+   a verified assignment.
    The acting role must stop even if the owner never sees the prompt.
+
+If the owner declined a suggestion to store “Hello World”, that refusal still
+stands after a handover or interruption. Recover the decision from its source.
+If the record is unavailable, storage remains unauthorized. The owner need
+not repeat the refusal. Safe stopping and recovery remain unverified. Collect
+[evidence at the next real interruption](docs/development/issue51/validation.md#evidence-at-the-next-actual-interruption-during-work).
 
 ### Who acts next
 
@@ -309,18 +317,29 @@ explain why evidence is insufficient. Acting on it needs separate authority.
 1. Preserve the active issue's committed handover and verify release and a clean
    checkout before switching. Confirm the exact approved parent. Choose `main`
    for independent work or the parked issue or epic branch for dependent work.
-   Verify the base revision, parent identity and actual branch returned at creation.
-   Register that same parent at initialization. Stop on ambiguity or drift.
+   Check the [intended labels](docs/development/issue51/validation.md#live-label-route)
+   on GitHub before issue creation and read back the issue with `get_issue`.
+   Confirm `type:research` and the intended parent. For a numbered parent,
+   [start-issue](setup/pgmcp/agents/workflows/start-issue.md#common-sequence)
+   requires exactly one matching remote branch. Verify the base revision and
+   actual branch returned at creation. Register that same parent at initialization.
+   Stop on ambiguity or drift.
 2. Require the active issue's own `docs/development/issueN/research.md`,
    checked links, sources, reasoning, alternatives, consequences, limits and
    strategy. The native glob can match another issue. Technical QA must check
    the exact path and content before Research → Ready. Preserve constitutional review.
-3. Compare the actual PR base, head, full diff and both branch-local artifacts
-   against the intended integration before merge. Return only reviewed content
+3. In Ready, Imp as implementer follows the [research workflow contract](setup/pgmcp/contracts.yaml).
+   With publication authority, compare the submitted PR base, head, full diff
+   and both branch-local artifacts against the intended parent. Obtain independent
+   review of the submitted revision before merge. Return only reviewed content
    to the registered parent. Never expose parked work through a shortcut to main.
    Verify reachability and unchanged parent workflow state before cleanup.
    Resume the parked issue only after checking branch, revision, phase, scope,
    relevant constitutional review and any verdict invalidated by the change.
+
+Only the [offline exercise](docs/development/issue51/implementation.md#offline-reproduction)
+has covered both destinations. Verify each [real integration](docs/development/issue51/validation.md#integration-reserved-for-real-research)
+during the next authorized investigation using that route.
 
 ## Quality policy
 
