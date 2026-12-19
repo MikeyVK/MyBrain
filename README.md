@@ -23,6 +23,8 @@ implementation and platform verification to the corresponding issues.
 | [Issue 9 synchronization research](docs/development/issue9/research.md#evidence-guide) | Owner policy, measured Windows behavior, open-source alternatives, safety questions and outstanding tests. |
 | [Portable deployment](setup/deployment/README.md) | Screened Windows x64 package build, target setup and verification. |
 | [Public research baseline](docs/research/public/research-baseline.pdf) | Privacy-screened concepts, open questions and synthetic evaluation cases. |
+| [Registration and replaceable capabilities](docs/research/public/registration-and-replaceable-capabilities.md) | Owner discussion on minimal registration, connector metadata, self-knowledge and continuity across software generations. |
+| [Related systems and prior art](docs/research/public/related-systems-and-prior-art.md) | Evidence for existing approaches, limits of novelty claims and candidate tests for preserving personal knowledge through change. |
 | [Processing coordination research](docs/research/public/processing-orchestration-responsibilities.md) | Reusable capabilities and MyBrain responsibilities, with a sourced Dagster example and technology selection deferred. |
 | [OpenCloud sovereignty research](docs/research/public/opencloud-sovereignty-and-dependency-audit.md) | Source and dependency boundaries, independent routes and evidence needed before acceptance. |
 | [Repository structure](#repository-structure) | Locations for maintained documents and development tooling. |
