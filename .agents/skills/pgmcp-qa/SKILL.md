@@ -15,7 +15,6 @@ by Co under explicit owner delegation; Imp-created preflight is findings-only.
 A directly owner-appointed QA remains independent when Imp sends the request. Apply the [repository quality policy](../../../README.md#quality-policy);
 application checks/tests and automated fixes remain deferred.
 
-Use the exact assigned named worktree binding; separate admitted worktrees have
-separate binding names and may each have an independent Imp/QA pair.
-The original independently authorized QA-chat reply supplies the phase verdict;
-no separate Git verdict register or technical gate is required.
+Apply [project startup](../../../README.md#starting-and-resuming-a-role) and
+[MyBrain role limits](../../../README.md#who-acts-next) over broader shared
+permissions. Check appointment and revision. Keep QA independent of the producer hint. No edits or transitions.

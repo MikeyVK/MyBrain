@@ -4,9 +4,9 @@
 
 **Status:** Active
 
-**Version:** 1.1
+**Version:** 1.2
 
-**Last Updated:** 2026-10-21
+**Last Updated:** 2026-12-19
 
 ## Purpose
 
@@ -82,7 +82,7 @@ Use this path only when `WORKFLOW_TYPE` is `epic`.
 
 ## Non-Epic Path
 
-Use this path for `feature`, `bug`, `refactor`, `docs`, `hotfix`, and `chore` workflows.
+Use this path for every admitted non-epic workflow, including `research` when configured.
 
 6. **Verify project plan and hand-off boundary**
    `get_project_plan(issue_number=ISSUE_NUMBER)`
@@ -120,3 +120,4 @@ After completing or stopping the flow, report:
 | --- | --- | --- | --- |
 | 1.0 | 2026-10-21 | @imp implementer | Consolidate the existing procedure without host registration metadata; retain its role, sequence, review boundaries and explicit authorization. |
 | 1.1 | 2026-10-21 | @imp documenter | Reconcile coordinated authority, direct handoff and bounded continuation. |
+| 1.2 | 2026-12-19 | @imp implementer | Route admitted standalone research through the non-epic handover. |

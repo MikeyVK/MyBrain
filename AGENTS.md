@@ -1,11 +1,17 @@
 # MyBrain workspace instructions
 
+Start each authorized role chat with its skill and applicable sub-role in the
+first prompt. A plain chat has no role. Follow [startup and recovery](README.md#starting-and-resuming-a-role).
+Require live `pgmcp` and call `get_work_context` before any operational
+action, including Git status, subject to the documented lifecycle exceptions.
+Stop on mismatch or lost connection. No fallback.
+
 Before development or review, read the [MyBrain constitution](docs/constitution.md)
 and follow the [independent constitutional review agreement](README.md#independent-constitutional-review).
 Follow the [sequential working agreement](README.md#agent-collaboration).
 MyBrain uses one worktree, one active issue and one executing agent role at a
 time. Schedule all work and reviews sequentially. The owner works directly
-with Imp, Co guards decisions and scope, and technical QA reviews the exact
+with Imp, Co coordinates mechanically even on epics, and technical QA reviews the exact
 revision independently. Previous plans and issue sources are historical reference
 material. Current work requires a fresh owner-approved scope.
 
@@ -32,13 +38,16 @@ Use existing Git and workflow artifacts and live tool status for handovers.
 Co delegates installation and environment provisioning to Imp.
 Credentials come from the host environment; never copy them into tracked files.
 
-Select one role in a separate chat and read its complete shared protocol:
+Apply [MyBrain role limits](README.md#who-acts-next) over broader generic
+permissions. Co routes [standalone investigations](README.md#standalone-research)
+to Imp. Select one role in a separate chat and read its complete protocol.
 
 - `$pgmcp-co`: [.pgmcp/agents/roles/co.md](.pgmcp/agents/roles/co.md).
 - `$pgmcp-imp`: [.pgmcp/agents/roles/imp.md](.pgmcp/agents/roles/imp.md).
 - `$pgmcp-qa`: [.pgmcp/agents/roles/qa.md](.pgmcp/agents/roles/qa.md).
+- `$mybrain-constitutional-qa` follows the [project protocol](setup/pgmcp/constitutional-qa.md).
 
-The matching custom agents are `pgmcp-co`, `pgmcp-imp` and `pgmcp-qa`.
+The four custom agents share their respective skill names.
 Read the [shared collaboration policy](.pgmcp/agents/collaboration.md) for
 interactive/coordinated authority, direct routing, revision-bound verdicts and
 resumption. Independent QA is directly owner-appointed or appointed by Co under

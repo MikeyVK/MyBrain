@@ -141,8 +141,8 @@ Local private-history backups must never be pushed, attached or mirrored.
 - `main` is the integration base. Do real issue work on registered issue branches.
 - Coordination selects a real issue, creates and checks out its branch, and calls
   `initialize_project` with the explicit parent. Use the returned branch identity.
-- Use configured branch types: `feature`, `bug`, `refactor`, `docs`, `hotfix`, `chore`
-  and `epic`, according to actual issue scope.
+- Use configured branch types: `feature`, `bug`, `refactor`, `docs`, `hotfix`, `chore`,
+  `epic` and `research`, according to actual issue scope.
 - Use concise English commit messages with a configured type and clear outcome.
   PGMCP owns workflow-specific formatting for governed issue work.
 - Keep commits focused and review their full content before publication.
@@ -224,13 +224,13 @@ handling as well.
 | Role | Responsibility |
 | --- | --- |
 | Owner | Works directly with Imp on the active issue, decides the desired outcome, scope and consequential choices, and accepts or declines results. |
-| Co | Guards owner decisions, scope and sequence, maintains the issue lifecycle, confirms exclusive assignment and schedules the independent reviews. |
-| Imp | Executes the current authorized PGMCP phase, provisions the required local environment, and provides precise results and limits directly to the owner and Co. |
-| Technical QA | Independently verifies the exact revision and evidence and returns the original GO/NOGO at required PGMCP review boundaries. |
+| Co | Checks the mandate, scope, dependencies, release and completeness. Coordinates the authorized Git and issue lifecycle and schedules both reviews. Pauses affected work and refers discrepancies to the owner and Imp. |
+| Imp | Challenges assumptions with the owner, produces substantive work including on epics, provisions the local environment and reports evidence and limits directly to the owner and Co. |
+| Technical QA | Independently verifies the exact revision and evidence and returns original findings and GO/NOGO directly to the owner and involved roles at required PGMCP boundaries. |
 | Constitutional QA | Independently assesses the human consequences at the [constitutional review moments](#independent-constitutional-review) and reports directly to the owner and involved roles. |
 
 Keep a separate context for each agent role. The owner appoints the independent
-reviewers or explicitly delegates their appointment under the shared policy.
+constitutional reviewer and appoints technical QA directly or delegates that appointment explicitly.
 Producer preflight provides findings only. Co checks that the current role has
 finished its active task and released any mutation authority before the next
 role starts. Use the existing PGMCP entrypoints and evidence for the active issue.
@@ -251,6 +251,95 @@ Preserve these project-specific agreements across upgrades.
 Owner-mandated autonomous local work remains subject to this sequential agreement.
 Public deployment, spending, push/PR publication, merge and closure need explicit
 scoped authority. Host permissions and tool-specific authorization remain in force.
+
+### Starting and resuming a role
+
+Every authorized launcher starts the first prompt with the exact skill and applicable
+sub-role. Include the original authority, assignment, binding, issue, parent,
+branch, revision, phase, cycle, evidence, limits, release and reply route.
+A plain chat has no role. A title, profile, suggestion or silence grants no appointment
+or consent. Prefer a fresh Imp for a substantial phase or large implementation cycle.
+Reuse a suitable context for a small correction. Keep one substantive conversation
+with the owner at a time.
+
+1. In this established project require the live `pgmcp` connection. Read the selected
+   instructions and call `get_work_context` first, before even Git status. Only the
+   explicit start-issue and end-issue sequences retain their ordered exceptions,
+   through the live binding. Initial provisioning is separate.
+2. Check the actual role, assignment, workspace and server roots, branch, issue,
+   parent, phase and cycle. Compare Imp's expected sub-role with `sub_role_hint`.
+   Reviewers check the subject and keep their independent role. Verify revision,
+   `git_status`, plan, original decisions and verdicts before acting.
+3. On mismatch, missing evidence or connection loss, stop and notify Co and the
+   owner. Use no fallback or forced transition. After recovery repeat the checks,
+   identify the last confirmed action and establish the effect of any interrupted
+   operation before retrying it. Explain what happened, what remains uncertain,
+   what can still be stopped and which choices still hold. Resume only under
+   a verified assignment.
+   The acting role must stop even if the owner never sees the prompt.
+
+If the owner declined a suggestion to store “Hello World”, that refusal still
+stands after a handover or interruption. Recover the decision from its source.
+If the record is unavailable, storage remains unauthorized. The owner need
+not repeat the refusal. Safe stopping and recovery remain unverified. Collect
+[evidence at the next real interruption](docs/development/issue51/validation.md#evidence-at-the-next-actual-interruption-during-work).
+
+### Who acts next
+
+These limits narrow every generic role, workflow and autonomous profile here.
+Co has mechanical coordination duties even on epics. Co cannot choose strategy,
+resolve substance, produce or repair deliverables, or approve its own instructions.
+Imp handles epic Research, Planning, Design, Documentation and Ready as researcher,
+planner, designer, documenter and implementer respectively. Co handles epic
+coordination and authorized lifecycle steps. For example, Imp proposes child scopes.
+After owner confirmation and Imp release, Co creates the issues and returns the
+identities to Imp. Keep native checks, order and stop conditions.
+
+Imp records results, owner choices, reasons, alternatives, consequences and limits
+in the relevant issue artifacts. Flag changed human consequences immediately.
+Commit the review snapshot, hand over the example, uncertainty, evidence and
+original references, then confirm no tool is running and release. Co checks release,
+passes references intact and schedules the independent reviews sequentially.
+Return blocking findings to Imp and unresolved value choices to the owner.
+Only the authorized branch holder may transition after the required judgements
+on the exact revision. Record the resulting start state separately in the handover.
+The recipient explains settled and open choices and why earlier proposals changed.
+Recover gaps from original sources before asking the owner to repeat them.
+
+### Standalone research
+
+Co can check a dependency's status. Investigating why it failed or choosing among
+alternatives needs a separately authorized `research` issue for Imp as researcher,
+including questions from epic coordination. Leave existing assigned Research in place.
+Use the normal issue template and non-epic start sequence. A reviewed answer may
+explain why evidence is insufficient. Acting on it needs separate authority.
+
+1. Preserve the active issue's committed handover and verify release and a clean
+   checkout before switching. Confirm the exact approved parent. Choose `main`
+   for independent work or the parked issue or epic branch for dependent work.
+   Check the [intended labels](docs/development/issue51/validation.md#live-label-route)
+   on GitHub before issue creation and read back the issue with `get_issue`.
+   Confirm `type:research` and the intended parent. For a numbered parent,
+   [start-issue](setup/pgmcp/agents/workflows/start-issue.md#common-sequence)
+   requires exactly one matching remote branch. Verify the base revision and
+   actual branch returned at creation. Register that same parent at initialization.
+   Stop on ambiguity or drift.
+2. Require the active issue's own `docs/development/issueN/research.md`,
+   checked links, sources, reasoning, alternatives, consequences, limits and
+   strategy. The native glob can match another issue. Technical QA must check
+   the exact path and content before Research → Ready. Preserve constitutional review.
+3. In Ready, Imp as implementer follows the [research workflow contract](setup/pgmcp/contracts.yaml).
+   With publication authority, compare the submitted PR base, head, full diff
+   and both branch-local artifacts against the intended parent. Obtain independent
+   review of the submitted revision before merge. Return only reviewed content
+   to the registered parent. Never expose parked work through a shortcut to main.
+   Verify reachability and unchanged parent workflow state before cleanup.
+   Resume the parked issue only after checking branch, revision, phase, scope,
+   relevant constitutional review and any verdict invalidated by the change.
+
+Only the [offline exercise](docs/development/issue51/implementation.md#offline-reproduction)
+has covered both destinations. Verify each [real integration](docs/development/issue51/validation.md#integration-reserved-for-real-research)
+during the next authorized investigation using that route.
 
 ## Quality policy
 
@@ -315,7 +404,7 @@ The initialized server root is `.pgmcp`. Codex reads workspace registration from
 installation narratives, verification logs and private recovery bundles stay local.
 
 Use separate role contexts with `$pgmcp-co`, `$pgmcp-imp`, `$pgmcp-qa`
-and the owner-appointed constitutional reviewer. Follow the
+and `$mybrain-constitutional-qa` for the owner-appointed constitutional reviewer. Follow the
 [sequential working agreement](#agent-collaboration) and read the complete shared
 source protocols through [AGENTS.md](AGENTS.md) before governed issue work.
 A fresh workspace must provision the pinned harness and deploy its shared instruction

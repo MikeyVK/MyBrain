@@ -3,7 +3,7 @@
 # Development issue index
 
 **Status:** MAINTAINED — issue navigation
-**Version:** 1.13
+**Version:** 1.14
 **Last Updated:** 2026-12-19
 
 ## Purpose
@@ -35,6 +35,7 @@ owner-approved issue scope.
 | 12 | [Research closeout](issue12/documentation.md), [research](issue12/research.md), [App-only concept](issue12/design.md), [web-gap evidence](issue12/web-backend-gap-research.md) | Research-only closeout snapshot; default-disabled helper source preserved and offline-tested; concept unimplemented, full App coverage unproved |
 | 17 | [v1 research](issue17/research.md), [design](issue17/design.md), [delivery plan](issue17/planning.md), [validation](issue17/validation.md) | Reviewed architecture and verified issue handoff. Implementation and platform qualification were planned under [#18–#42](https://github.com/MikeyVK/MyBrain/issues/17#implementation-epics) in the previous development period. |
 | 47 | [Constitution research and UX questions](issue47/research.md), [MyBrain constitution](../constitution.md) | Constitution adopted as the current development charter. Earlier UX questions remain recorded as research context. |
+| 51 | [Role decisions](issue51/research.md#approved-strategy), [offline exercise](issue51/implementation.md#offline-reproduction), [validation](issue51/validation.md) | Fresh starts observed. Outage recovery and both real research integrations remain unverified. Co tracks the [request for a separate PGMCP issue](issue51/research.md#deferred-work-for-co-in-the-pgmcp-repository) at PR and closeout. |
 
 ## Shared conceptual baseline
 
@@ -58,3 +59,4 @@ The [foundational ADR](../architecture/decisions/0001-digital-brain-foundational
 | 1.11 | 2026-11-23 | Codex (@imp researcher) | Direct issue 9 readers to the consolidated evidence guide and behavioral contract. |
 | 1.12 | 2026-11-30 | Codex (@imp documenter) | Index the v1 architecture and verified issue handoff. |
 | 1.13 | 2026-12-19 | Codex (@imp documenter) | Mark the previous development period as historical and link the constitution and current sequential agreement. |
+| 1.14 | 2026-12-19 | Codex (@imp documenter) | Index role and research evidence, its limits and Co’s upstream follow-up. |
