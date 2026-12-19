@@ -1,14 +1,16 @@
 <!-- pgmcp:v1 id=research pv=1.0.0 pf=MBj0BrCWRmEii6mk sf=WI5iXHBKVOU91bYE -->
 
-# MyBrain-wide experience: initial research inventory
+# MyBrain-wide experience and independent personal memory
 
-**Status:** Draft — initial research inventory; owner dialogue open  
-**Version:** 0.2  
-**Last Updated:** 2026-12-17
+**Status:** Research outcome under owner direction, UX design and planning deferred
+
+**Version:** 1.0
+
+**Last Updated:** 2026-12-19
 
 ## Purpose
 
-Early source-bound checkpoint for owner dialogue; research remains incomplete.
+Record the development principles, the evidence behind them and the unresolved owner questions for future cross-device work.
 
 ## Scope In
 
@@ -72,6 +74,42 @@ The [screened public baseline](../../research/public/research-baseline.pdf), pag
 
 These comparisons use the named local committed revisions, not an assertion that parallel branches have been integrated or accepted. Neither revision is reachable from the locally known remote-tracking refs; their future publication and remote availability are unverified. The initial QA comments are intermediate findings, not a phase verdict.
 
+### What the owner chose on 19 December 2026
+
+The owner redirected the result of #47 to a lasting [constitution for development](../../constitution.md), with open cross-device design and planning carried forward. The owner selected direction B. The personal digital brain has an independent existence from its first day. MyBrain is its first application. Other tools may operate on the same memory under the person's authority. A transfer that needs one last action from a dying application falls short. Ypsia remains the ambition.
+
+The owner chose radical simplicity and “Hello World” as the starting point. The following example illustrates the promise without choosing a format, screen, location or delivery mechanism. Write a text, have its origin recorded, then correct its description. Now remove MyBrain unexpectedly. Can the person recognise the text, identify which description they corrected and continue independently with another tool? If only a reference was entrusted, what can the person still retrieve, and how did they know this before letting go of the only original? A readable text alone establishes only the first part. No trial is claimed.
+
+Earlier owner statements called for a minimal registration for deliberately connected information, distinguishing metadata plus preservation of extra supplied fields per registration, controlled and versioned learning, and replaceability of even the first capabilities. The owner reopened investigation of independent development of new methods. This grants no authority to deploy a self-chosen change. The [screened conversation synthesis](../../research/public/registration-and-replaceable-capabilities.md) traces the move from files to sources, nested discovery, the difference between software and capability, self-description and the first working generation. The [comparative research](../../research/public/related-systems-and-prior-art.md) identifies precedents and counterexamples. A working system that preserves meaning across a change of registrar would be stronger evidence than a claim of originality.
+
+### How the principles follow from the research
+
+This is an editorial synthesis of the owner's Ypsia direction and MyBrain decisions. It preserves the argument independently of private working material. Ypsia's research separates an observation about the world, a human judgement about it and a possible means to honour that judgement. Charter 4.0 was a developing text. Earlier metaphors and ownership claims carry no automatic design or legal authority here.
+
+| Human concern and source | Consequence for the constitution | Remaining uncertainty |
+| --- | --- | --- |
+| Ypsia's continuity inquiry distinguished loss of the source from loss of recorded connections. The latter can remove a document's function even when its bytes survive. ADR 0001 P02–P04, P08–P11, P20–P26 and P36–P38. | Articles 2–4 require the original where entrusted, roles, contributions, provenance, decisions and their context to remain usable beyond one product. | What can still be checked if an outside witness or a reference target vanishes? |
+| Context can reveal information about others. Control of a private memory and control over disclosure differ. P13, P16–P19, P30–P35 and P39. | Articles 1, 3 and 5 keep control personal, bound intake and distinguish inspection from permission. | A shared memory may affect another person. Who can decide about subsequent use, disclosure and correction? |
+| Attention influences judgement. Access barriers compound. Physical costs can be borne elsewhere. P06, P12 and the shared experiences above. | Articles 4, 7 and 8 protect understanding, accessible participation, proportionate effort and the option to stop. | Can a person with little time or an older device understand the consequence without opening every detail? |
+| Concentrating operation, rule-making and appeal in one place gives that operator power. Financing and succession can deepen such dependence. P09–P11, P26, P35 and P40. | Articles 1, 5, 6 and 9 separate use, permission, review and amendment. A tool can describe itself without conferring authority on itself. | Can another independent provider take over after the successor has made fresh changes? |
+
+### Lessons from work already begun
+
+The following are bounded readings of committed snapshots. Paths are relative to the named snapshot. Some are local only. They are evidence about the work attempted, with no assertion of integration, current release readiness or independent product acceptance. Technical detail stays here so a constitutional reviewer can judge the human questions in ordinary language.
+
+| Evidence examined | What it supports and where to stop | Human question to retain |
+| --- | --- | --- |
+| #25 `57f09db376d7c16615d6ad4eabc40cd3a0bbffd3`, `docs/development/issue25/c5-evidence.md` | Synthetic authority and custody exercises describe a later ordering failure separately from an earlier passing run. Physical acceptance remains unproven by this record. | Can I tell which action was allowed, attempted and actually completed? |
+| #26 `a88b1d0d9efbaa5a728ec38e6875b0e8df295629`, `docs/development/issue26/c1-evidence.md` | The isolated history example at `c07318f11548a4ed0d8314fb877ed6911be5838e` distinguishes historical folder membership and version descriptions. It does not demonstrate retained content. | Can I follow a moved letter through time and tell which text remains available? |
+| #28 `53f4e5b090f4516a8863c238b4b590a9c0e05c97`, `docs/development/issue28/validation.md` and #29 `bddfa81d9acefd3d1b8363ace73f7fe9cb8043a8`, `src/policy/go/preview/upload.go` | Policy preview, offline reconciliation and upload offer handling are separate from physical transfer. | Can I tell an intention from a confirmed outcome after reconnecting? |
+| #30 `7d8aeb8ba29fe16345e622b3edd3f25ebc2e6f4b`, `src/policy/go/preview/capacity.go` | The preview checks the origin of a synthetic capacity observation and estimates whole-job needs without reserving space. | If space runs out, what can I recover of the old text and my latest changes, and when can I still choose? |
+| #32 `8f62a87347efa1114413df9c3c2e67bcc470225b`, `docs/development/issue32/validation.md` and the two #35 snapshots above, including `src/web/folder.mts` | The Windows scope concerns local observation. The Web copy explicitly describes following names and sizes including subfolders without copying or synchronising. | Can I explain on either device whether I have only a reference, the content and my last correction before discarding the original? |
+| #38 `116117f86fb96589021b672f8d24da68ba710520`, `docs/development/issue38/c3-install-evidence.md` | A synthetic installation exercise distinguishes a package from a running product. Even offline startup would not show independence from the application. | What can I still read, interpret and continue after the application itself disappears? |
+
+### Constitutional review of the first edition
+
+The separate reader identified two risks. A saved suggestion that informs a correction or decision might be mistaken for disposable assistance. A charter amendment might be mistaken for personal consent. The second reading of articles 2, 3 and 9 on 19 December found both concerns addressed and retained the question of what remains before an original is discarded. This is a reading of the promise. Human outcomes, software quality, safety and security, integrity and the formal workflow judgement still require their own evidence. The [standing review agreement](../../../README.md#independent-constitutional-review) applies throughout development.
+
 ## Questions
 
 - In which situations does the owner inspect a connected folder or other MyBrain item, what are they trying to accomplish, and what information and actions are needed to proceed confidently? Which consequences must remain apparent under D22–D24?
@@ -83,11 +121,26 @@ These comparisons use the named local committed revisions, not an assertion that
 
 ## Approved Strategy
 
-Not yet approved for this epic. Existing decisions remain in force. Compatibility, migration and any proposed departure for each affected shared boundary require explicit owner discussion; this draft authorizes no design or phase exit.
+The owner's approved direction for this research outcome is independent existence from birth, the smallest meaningful start and a separate standing constitutional review. Choosing independent existence now avoids reliance on an exit export but makes compatibility across readers a future proof obligation. Preserve existing source, policy, device and transfer commitments during this documentation change. There is no migration or change to live records here.
+
+| Boundary | Alternatives still open and their cost |
+| --- | --- |
+| Inventory and deliberate connection | Preserve a separate inventory until admission or agree on explicit automatic admission for a bounded scope. Silent registration of every discovered item would expand access. Delayed intake can lose transient metadata. |
+| Meaning and replacement | Read older meanings in place, compare versions in parallel or explicitly migrate. These trade continued compatibility work, duplicate processing and the risk of losing corrections respectively. |
+| Device and disclosure | Share a common understanding while adapting actions to device capabilities. More detail may obscure an immediate risk. Hiding it can make a pending action look complete. Further disclosure involving others needs an owner discussion. |
+
+These are questions for the owner before changing any affected boundary. No UX solution, migration method, new product release or implementation is authorised by this record.
 
 ## Expected Results
 
-Source-traceable owner decisions and representative observable cross-device tasks, including negative and incomplete states. Design and implementation proof remain future work.
+The research outcome is a durable charter, source-traceable lessons and the independent review duty. The original issue's cross-device design and implementation planning criteria remain **deferred** by owner direction. Closing this record cannot count as delivering those criteria.
+
+### Handover for remaining UX work
+
+- **Research to continue** — Start with the situations in Questions above. Collect the owner's explanation in their own words, including unknown outcomes. Explore a non-file source as well as a connected folder. Distinguish claims from observations.
+- **Design still owed** — Bring overview, meaningful type cues with accessible alternatives, navigation back to the same context, summaries, history, status, keyboard and phone use, offline limits and mistakes to the owner. Include a pending operation mistaken for a copy. No screen or icon has been selected.
+- **Planning still owed** — Relate approved tasks to #18 registration and custody, #19 policy and transfer, #20 Windows, #21 Web, #22 recovery and #23 Android. Establish the affected agreements and integration evidence before relying on device reports. Include Hello World, a renamed letter, low space, conflicting corrections and interrupted access. Assign each dependency and acceptance test against the then-current revisions.
+- **Review still owed** — Keep the constitutional reviewer involved from the outset. Obtain independent workflow reviews of any future design and planning on their own revisions. A judgement on these documents cannot cover that work.
 
 ## Risks
 
@@ -105,8 +158,8 @@ Compare exact revisions and route incompatible changes through the owning issue 
 
 ## Assumptions
 
-- Examples are synthetic; owner preferences and accessibility needs remain open.
-- This checkpoint does not claim delivery, a complete source survey or an approved strategy.
+- Examples are synthetic. Detailed interaction preferences and accessibility needs remain open.
+- This synthesis records the confirmed direction. It does not claim working software or approval of open alternatives.
 
 ## Version History
 
@@ -114,3 +167,4 @@ Compare exact revisions and route incompatible changes through the owning issue 
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-17 | Codex (@imp researcher) | Record initial source-bound decisions, gaps and questions for owner dialogue. |
 | 0.2 | 2026-12-17 | Codex (@imp researcher) | Address intermediate QA findings and compare the screened baseline and pinned Windows and Web work. |
+| 1.0 | 2026-12-19 | Codex (@imp researcher) | Record owner direction, the constitutional review, implementation evidence and explicit handover of remaining UX work. |

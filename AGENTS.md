@@ -1,5 +1,10 @@
 # MyBrain workspace instructions
 
+Before development or review, read the [MyBrain constitution](docs/constitution.md)
+and follow the [independent constitutional review agreement](README.md#independent-constitutional-review).
+Co keeps the separate human-impact reviewer involved throughout active work.
+Include the human consequences, uncertainty and relevant example in handovers.
+
 For PGMCP work, read and follow the maintained shared protocol at
 [.pgmcp/agents/agents.md](.pgmcp/agents/agents.md). Resolve shared documentation
 links from the original source files under `.pgmcp`, not from this entrypoint.

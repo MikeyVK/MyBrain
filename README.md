@@ -14,6 +14,8 @@ implementation and platform verification to the corresponding issues.
 | Read | Purpose |
 | --- | --- |
 | [Development issue index](docs/development/README.md) | Consolidated work and original status for each issue. |
+| [MyBrain constitution](docs/constitution.md) | What people must be free to keep, understand, change and take with them. Start here before development. |
+| [Independent constitutional review](#independent-constitutional-review) | Human impact, independent background review and separate responsibilities. |
 | [Foundational principles](docs/architecture/decisions/0001-digital-brain-foundational-principles.md) | Owner-accepted conceptual principles and open design details. |
 | [Discussion map](docs/architecture/digital-brain-discussion-map.md) | Functions and shared aspects for conceptual brainstorming, with discussion coverage. |
 | [Open-source platform candidates](docs/development/issue6/open-source-platform-candidates.md) | Evidence-based platform comparison and proposed synthetic validation. |
@@ -136,6 +138,34 @@ Local private-history backups must never be pushed, attached or mirrored.
   replacement until verified; do not retain copies of source material the owner asked to remove.
 - Remote branch protection must be verified after repository visibility or plan changes.
   These written agreements do not themselves configure GitHub protection.
+
+## Independent constitutional review
+
+The [MyBrain constitution](docs/constitution.md) governs development from the first proposal. Its [research basis and unfinished UX work](docs/development/issue47/research.md) distinguish commitments from hypotheses and observations. Read both when decisions could change what a person can keep, understand, refuse or carry away.
+
+### A standing human perspective
+
+Co keeps a separate, owner-appointed constitutional reviewer involved in the background throughout active development, including parallel work. Keep the same independent role across handovers. At start or resumption, confirm who is available and send the proposed human outcome before a solution is fixed. Send changed intentions, material trade-offs, counterexamples and observed results as they arise. Request a fresh judgement before accepting the affected outcome, including a change to the constitution itself. Do not wait for final technical review. A dormant chat provides no coverage. If coverage lapses, Co restores it and obtains the missing review before treating the affected decision as settled.
+
+Give this reader the applicable charter edition, relevant owner statements, a plain-language account of the proposed and observed experience, a failure case, affected people and an opaque reference to the exact version. State what remains unobserved. Keep private information out of public evidence. Never require source code, design knowledge, test output or a technical verdict to judge a human consequence. The reader may challenge the account and request a direct example or the owner's explanation. Co must not select evidence to hide disagreement.
+
+**Example brief.** I wrote “Hello World”, recorded its origin, then corrected my description. The product disappeared before I could prepare. What can I still recognise, use, correct and continue with a tool I choose? What if only a reference survived? Record separately what the person actually experienced and what remains a promise.
+
+The reader returns the version, relevant article, person and consequence, evidence or missing observation, and any decision for the owner. Distinguish alignment, unresolved uncertainty and conflict. Send the original finding directly to Co and the responsible contributor. Preserve material findings and their resolution in the relevant issue evidence. Revisit changed outcomes. An unresolved conflict goes to the owner before adopting the disputed choice. Silence, a previous judgement on different consequences or a successful build cannot resolve it.
+
+### Separate judgements
+
+| Responsibility | Its own question |
+| --- | --- |
+| Constitutional review | What becomes possible or impossible for people, and can they still choose and leave? |
+| Software quality | Does the delivered behaviour meet its specified requirements, including failure cases? |
+| Safety and security | Are people and resources protected against harm, abuse and unauthorised actions? |
+| Integrity | Can loss, corruption and unintended change be detected and accounted for, including after recovery? |
+| Independent PGMCP phase review | Is the exact revision supported by the required evidence for this workflow boundary? |
+
+Keep these assignments and findings separate. The constitutional reader holds none of the other roles and gives no technical or PGMCP verdict. The technical responsibilities need their own accountable reviewers and evidence. Co coordinates the work and preserves disagreements. No favourable result in one area cancels a failure or an unknown in another.
+
+This is an event-driven duty performed by people and agents under the owner's routing authority. Repository instructions cannot start a background process, grant chat permissions or keep a session alive. Keep host-specific routing outside Git.
 
 ## Agent collaboration
 
