@@ -4,7 +4,7 @@
   "parent_branch": "main",
   "issue_number": 51,
   "workflow_name": "chore",
-  "current_phase": "implementation",
+  "current_phase": "validation",
   "current_cycle": null,
   "last_cycle": null,
   "cycle_history": [],
@@ -25,6 +25,14 @@
       "to_phase": "implementation",
       "timestamp": "2026-12-19T15:13:24.139783+00:00",
       "human_approval_message": "Eigenaar heeft voortzetting van #51 en implementatie door een nieuwe Imp opgedragen; onafhankelijke technische en grondwettelijke beoordeling van Research op 94b5d94 zijn afgerond.",
+      "forced": false,
+      "skip_reason": null
+    },
+    {
+      "from_phase": "implementation",
+      "to_phase": "validation",
+      "timestamp": "2026-12-19T15:40:04.578829+00:00",
+      "human_approval_message": null,
       "forced": false,
       "skip_reason": null
     }
