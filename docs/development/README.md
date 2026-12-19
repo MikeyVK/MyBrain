@@ -3,20 +3,26 @@
 # Development issue index
 
 **Status:** MAINTAINED — issue navigation
-**Version:** 1.12
-**Last Updated:** 2026-11-30
+**Version:** 1.13
+**Last Updated:** 2026-12-19
 
 ## Purpose
 
-Navigate the consolidated public-safe issue deliverables without changing their historical status.
+Navigate historical public-safe issue deliverables and their original status.
 
 ## Summary
 
-Consolidated by issue 10 from pinned source revisions, with later issue entrypoints added separately. Source branches and original issues remain separate; location on main is not new approval or completion.
+The entries below were consolidated from pinned source revisions and later additions.
+The previous development period is closed. Preserve the original records and status
+at the time of writing, including unfulfilled plans and untested claims. These
+records are historical reference material. New work follows the
+[MyBrain constitution](../constitution.md) and
+[sequential working agreement](../../README.md#agent-collaboration), with a fresh
+owner-approved issue scope.
 
 ## Issue documents
 
-| Issue | Entry point | Status at consolidation or later addition |
+| Issue | Entry point | Historical status at consolidation or later addition |
 | --- | --- | --- |
 | 1 | [Issue 1](issue1/) | Existing baseline, unchanged |
 | 2 | [Quality research](issue2/research.md) | Existing baseline, unchanged |
@@ -24,10 +30,11 @@ Consolidated by issue 10 from pinned source revisions, with later issue entrypoi
 | 6 | [Storage research](issue6/research.md), [design](issue6/design.md) | Preserve document-specific status; design is not implemented storage |
 | 7 | [Deployment research](issue7/research.md), [implementation](../../setup/deployment/README.md) | Historical deployment evidence; no new package execution |
 | 8 | [Garmin research](issue8/research.md), [API catalog](issue8/api-catalog.md) | Research and strategy questions remain open |
-| 9 | [Synchronization research and evidence guide](issue9/research.md#evidence-guide), [behavioral test contract](issue9/synchronization-policy-and-probe-contract.md#current-behavioral-probe-contract) | Windows CLI and GUI experiments cover parts of three contract cases. Nineteen await execution. Client, synchronization engine and server strategy remain open. |
+| 9 | [Synchronization research and evidence guide](issue9/research.md#evidence-guide), [behavioral test contract](issue9/synchronization-policy-and-probe-contract.md#current-behavioral-probe-contract) | Windows CLI and GUI experiments cover parts of three contract cases. Nineteen remained unexecuted. Client, synchronization engine and server strategy were undecided. |
 | 10 | [Consolidation boundary](issue10/research.md), [import evidence](issue10/implementation-evidence.md), [validation](issue10/validation.md), [handover](issue10/documentation.md) | Consolidated source snapshots; original issue statuses retained |
 | 12 | [Research closeout](issue12/documentation.md), [research](issue12/research.md), [App-only concept](issue12/design.md), [web-gap evidence](issue12/web-backend-gap-research.md) | Research-only closeout snapshot; default-disabled helper source preserved and offline-tested; concept unimplemented, full App coverage unproved |
-| 17 | [v1 research](issue17/research.md), [design](issue17/design.md), [delivery plan](issue17/planning.md), [validation](issue17/validation.md) | Reviewed architecture and verified issue handoff. Product implementation and platform qualification follow in [#18–#42](https://github.com/MikeyVK/MyBrain/issues/17#implementation-epics). |
+| 17 | [v1 research](issue17/research.md), [design](issue17/design.md), [delivery plan](issue17/planning.md), [validation](issue17/validation.md) | Reviewed architecture and verified issue handoff. Implementation and platform qualification were planned under [#18–#42](https://github.com/MikeyVK/MyBrain/issues/17#implementation-epics) in the previous development period. |
+| 47 | [Constitution research and UX questions](issue47/research.md), [MyBrain constitution](../constitution.md) | Constitution adopted as the current development charter. Earlier UX questions remain recorded as research context. |
 
 ## Shared conceptual baseline
 
@@ -50,3 +57,4 @@ The [foundational ADR](../architecture/decisions/0001-digital-brain-foundational
 | 1.10 | 2026-11-08 | Codex (@imp researcher) | Index R5 filter-loss/restoration and retained-policy restart while preserving partial contracts and GUI-control/RAM-retention limits. |
 | 1.11 | 2026-11-23 | Codex (@imp researcher) | Direct issue 9 readers to the consolidated evidence guide and behavioral contract. |
 | 1.12 | 2026-11-30 | Codex (@imp documenter) | Index the v1 architecture and verified issue handoff. |
+| 1.13 | 2026-12-19 | Codex (@imp documenter) | Mark the previous development period as historical and link the constitution and current sequential agreement. |

@@ -2,8 +2,18 @@
 
 Before development or review, read the [MyBrain constitution](docs/constitution.md)
 and follow the [independent constitutional review agreement](README.md#independent-constitutional-review).
-Co keeps the separate human-impact reviewer involved throughout active work.
-Include the human consequences, uncertainty and relevant example in handovers.
+Follow the [sequential working agreement](README.md#agent-collaboration).
+MyBrain uses one worktree, one active issue and one executing agent role at a
+time. Schedule all work and reviews sequentially. The owner works directly
+with Imp, Co guards decisions and scope, and technical QA reviews the exact
+revision independently. Previous plans and issue sources are historical reference
+material. Current work requires a fresh owner-approved scope.
+
+Co schedules the standing independent constitutional reviewer in a separate
+role context at start or relevant resumption, on material changes, and before
+acceptance. The reviewer reports human consequences directly to the owner and
+involved roles. Include the human consequences, uncertainty and relevant example
+in handovers, and correct misleading certainty promptly with all affected recipients.
 
 For PGMCP work, read and follow the maintained shared protocol at
 [.pgmcp/agents/agents.md](.pgmcp/agents/agents.md). Resolve shared documentation
@@ -14,16 +24,12 @@ Read the [repository agreements](README.md#working-agreements) and
 locations, naming and handling of source material. Keep those agreements in the
 README rather than duplicating the shared PGMCP protocol.
 
-Use the assigned worktree's dedicated PGMCP server instance through its exact
-named connection. Concurrent worktrees have distinct binding names; generic tool
-names refer to operations on that selected connection.
-Each worktree has its own workspace/server-data binding; never route a child
-worktree through a parent's fixed-root connection. Co verifies assignment and
-mutation ownership; at most one mutating Imp, including descendants, may be active
-per worktree. Each worktree may have its own independently appointed QA context.
-Co derives durable progress from Git/workflow artifacts and uses live task status
-for execution; do not maintain a duplicate Co progress register. Co delegates
-installation and environment provisioning to Imp.
+Use the single workspace's verified PGMCP connection and its bound server data.
+The shared PGMCP protocol supports multiple worktrees and parallel roles; the
+stricter MyBrain agreement above governs this project. Co verifies assignment,
+mutation ownership and release before any other agent role executes its task.
+Use existing Git and workflow artifacts and live tool status for handovers.
+Co delegates installation and environment provisioning to Imp.
 Credentials come from the host environment; never copy them into tracked files.
 
 Select one role in a separate chat and read its complete shared protocol:
@@ -38,8 +44,10 @@ interactive/coordinated authority, direct routing, revision-bound verdicts and
 resumption. Independent QA is directly owner-appointed or appointed by Co under
 explicit original owner delegation; an owner-appointed QA remains independent when
 Imp delivers the request. Imp-created preflight is findings-only. Keep producer
-and independent reviewer in separate role contexts. Read-only instructions do not
-change inherited sandbox permissions.
+and technical QA in separate role contexts. The owner-appointed constitutional
+reviewer has a separate role under the project agreement and gives human-impact
+judgements. Technical QA holds PGMCP verdict authority.
+Read-only instructions do not change inherited sandbox permissions.
 
 The [portable source/deployment map](setup/pgmcp/README.md) versions the generic
 sources and phase override; effective `.pgmcp` and local `.codex` consumers must be
