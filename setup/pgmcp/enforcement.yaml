@@ -1,0 +1,19 @@
+# pgmcp:v1 id=yaml_configuration pv=1.0.0 pf=PLMSEYmswjuR9tyD sf=WI5iXHBKVOU91bYE
+
+# Restrict research branch creation bases only. An absent rule allows every base in PGMCP 4.0.0. Co must also verify the exact approved parent and release. Existing branch rules and protected branches stay intact.
+
+"enforcement":
+  "rule_1":
+    "actions":
+      "action_1":
+        "rules":
+          "research":
+          - "main"
+          - "feature/[1-9]*-[a-z0-9]*"
+          - "bug/[1-9]*-[a-z0-9]*"
+          - "refactor/[1-9]*-[a-z0-9]*"
+          - "docs/[1-9]*-[a-z0-9]*"
+          - "hotfix/[1-9]*-[a-z0-9]*"
+          - "chore/[1-9]*-[a-z0-9]*"
+          - "epic/[1-9]*-[a-z0-9]*"
+          - "research/[1-9]*-[a-z0-9]*"

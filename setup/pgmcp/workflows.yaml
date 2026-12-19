@@ -1,0 +1,7 @@
+# pgmcp:v1 id=yaml_configuration pv=1.0.0 pf=PLMSEYmswjuR9tyD sf=WI5iXHBKVOU91bYE
+
+"workflows":
+  "research":
+    "description": "Investigate one question and deliver a reviewed answer (Research\
+      \ → Ready)"
+    "default_execution_mode": "interactive"

@@ -3124,6 +3124,7 @@
     "phases":
       "research":
         "instructions":
+          "sub_role": "researcher"
           "phase_instructions": |
             Coordination mode and authority:
             Read <server-root>/agents/collaboration.md before interpreting this phase.
@@ -3219,6 +3220,7 @@
             - Review requested
       "planning":
         "instructions":
+          "sub_role": "planner"
           "phase_instructions": |
             Coordination mode and authority:
             Read <server-root>/agents/collaboration.md before interpreting this phase.
@@ -3277,8 +3279,8 @@
                 dependencies, and no hidden Design or implementation work.
             
             [ ] Present the decomposition and external mutations to the human.
-                After explicit confirmation, create the child issues with create_issue
-                and keep their scopes/dependencies aligned with Planning.
+                After explicit confirmation, release to Co for create_issue.
+                On reassignment keep their scopes/dependencies aligned with Planning.
                 Stop on rejection, ambiguity, or partial creation failure.
             
             [ ] Commit with git_add_or_commit(workflow_phase='planning',
@@ -3309,6 +3311,7 @@
             - Review requested
       "design":
         "instructions":
+          "sub_role": "designer"
           "phase_instructions": |
             Coordination mode and authority:
             Read <server-root>/agents/collaboration.md before interpreting this phase.
@@ -3469,6 +3472,7 @@
             - Review requested
       "documentation":
         "instructions":
+          "sub_role": "documenter"
           "phase_instructions": |
             Coordination mode and authority:
             Read <server-root>/agents/collaboration.md before interpreting this phase.
@@ -3553,6 +3557,7 @@
             - Review requested
       "ready":
         "instructions":
+          "sub_role": "implementer"
           "phase_instructions": |
             Coordination mode and authority:
             Read <server-root>/agents/collaboration.md before interpreting this phase.
@@ -3650,5 +3655,131 @@
             - Deferred work and tracking state: <items or None identified>
             - Residual risks or blockers: <items or None>
             
+            #### Review Request
+            - Review requested
+  "research":
+    "phases":
+      "research":
+        "order": 10
+        "exit_requires":
+          "research-doc":
+            "order": 10
+            "type": "file_glob"
+            "required": true
+            "dir": "docs/development"
+            "pattern": "issue*/research.md"
+        "instructions":
+          "sub_role": "researcher"
+          "phase_instructions": |
+            Coordination mode and authority:
+            Read <server-root>/agents/collaboration.md before interpreting this phase.
+            Interactive mode remains the default without a verifiable owner mandate.
+            In coordinated mode, human decision/confirmation language below requires
+            either the actual owner decision or explicit original owner delegation
+            covering that exact decision/action class; otherwise escalate to the owner.
+            A phase-end stop/hand-over ends the producer's mutation interval: deliver
+            revision-bound evidence to Co and authorized independent QA, await matching
+            GO, then let Co schedule the next authorized phase/issue. No verdict is
+            implied by a hand-over or by delegated producer preflight.
+            Independent QA is required before every workflow phase exit, the final
+            implementation-cycle exit and additional intermediate cycle exits expressly
+            marked QA-required in approved Planning. A marked exit requires matching GO
+            before transition even if the inherited text below allows producer evidence.
+            Unmarked intermediate cycles retain existing objective evidence/tool gates
+            within Co's authorized phase assignment; they do not imply independent GO.
+            Planning may add review boundaries but cannot remove phase/final-cycle QA.
+            Resolve ambiguous review boundaries with Co before mutation.
+            An owner-appointed QA remains independent when Imp delivers its request;
+            Co-appointed independent QA requires explicit original owner delegation.
+            Use one dedicated PGMCP server per worktree and at most one active mutating
+            Imp (including descendants) per worktree. Co delegates installation to Imp,
+            verifies mutation ownership and serializes shared lifecycle/integration.
+            Use the exact assigned named worktree/server binding; distinct worktrees
+            have distinct binding names and may each have independent QA.
+            Co derives durable progress from Git/workflow artifacts, using live task
+            status and original assignments/QA replies without a duplicate Co register.
+            The original independently authorized QA-chat verdict satisfies review;
+            no extra verdict register, recording commit or technical QA gate is needed.
+            These are procedural controls and do not expand host/tool permissions or
+            claim a server-enforced independent-verdict lock.
+
+            Answer one authorized question. Implementation requires a new decision.
+
+            [ ] Verify get_issue(issue_number=N), assignment, registered parent
+                and scope. Agree the question, exclusions and evidence needed.
+                Inspect relevant sources, counterexamples and alternatives.
+            [ ] Follow the Documentation Standard, scaffold_schema and
+                scaffold_artifact for research. Maintain the screened answer at
+                docs/development/issueN/research.md for this exact issue.
+                Record evidence, reasoning, alternatives, consequences, uncertainty,
+                owner decisions and Approved Strategy per affected boundary.
+                An inconclusive answer may preserve current behaviour. Stop if
+                scope or strategy is unresolved. Recommendations grant no authority.
+            [ ] Run targeted native Markdown link and fragment checks. Inspect
+                the full diff and commit with git_add_or_commit(workflow_phase='research',
+                message='Record research findings'). Hand over and stop.
+                Require independent QA to verify the exact committed issue path,
+                contents and evidence before Ready. A matching file for another
+                issue cannot satisfy this review. Route human consequences under
+                the applicable independent review agreement.
+          "handover_template": |
+            ### Research Hand-over
+
+            #### Context
+            - Original assignment, issue, binding, branch, parent, exact revision, phase, release and reply route
+
+            #### Scope
+            - Question, exclusions and approved strategy
+
+            #### Deliverables
+            - [Answer](docs/development/issueN/research.md) and sources
+
+            #### Evidence
+            - Observations, checks, human consequences and counterexample
+
+            #### Open Work
+            - Uncertainty, decisions and deferred action
+
+            #### Review Request
+            - Review requested
+      "ready":
+        "order": 20
+        "instructions":
+          "sub_role": "implementer"
+          "phase_instructions": |
+            Read <server-root>/agents/collaboration.md and the repository agreement.
+            Verify get_project_plan, the issue, original Research GO for this answer,
+            constitutional findings and the committed issue-specific document.
+            Stop on stale evidence, unresolved findings or changed scope.
+            Run the branch repository_review profile. Require applicable checks.
+            Check git_status and git_diff_stat against the registered parent.
+            Inspect the complete diff and deferred work. Stop on unrelated content,
+            parent drift, ambiguous destination or missing authority.
+            Use scaffold_schema and scaffold_artifact for the PR body. Include
+            the answer, limits, evidence, remaining work and closure intent.
+            Commit remaining workflow state with git_add_or_commit(workflow_phase='ready',
+            message='Record research branch state'). Verify a clean tracked branch.
+            Push and submit_pr only with explicit scoped authority. Verify the actual
+            PR base, head, contents and neutralization of both branch-local files.
+            Hand over the exact submitted revision and stop for independent review.
+            Co schedules all progression. No recommendation authorizes implementation.
+          "handover_template": |
+            ### Research / Ready Hand-over
+
+            #### Context
+            - Original assignment, issue, binding, branch, parent, revision, phase, release and reply route
+
+            #### Scope
+            - Question and exclusions
+
+            #### Deliverables
+            - Answer and PR links
+
+            #### Evidence
+            - Checks, human consequences, base, head, complete diff and parent state
+
+            #### Open Work
+            - Limits, uncertainty and deferred work
+
             #### Review Request
             - Review requested

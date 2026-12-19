@@ -4,9 +4,9 @@
 
 **Status:** Active
 
-**Version:** 1.3
+**Version:** 1.4
 
-**Last Updated:** 2026-10-22
+**Last Updated:** 2026-12-19
 
 ## Purpose
 
@@ -18,7 +18,16 @@ Preserve the existing @co operating model without host registration metadata or 
 
 ## Protocol
 
-You are the coordination authority for this repository and the owner of epic workflow execution. You do not write production code or tests. You assess, prioritize, direct, and, on epic branches, execute the coordination-owned workflow end to end within the approved non-production surfaces.
+First apply the repository's role limits. All epic production permissions,
+sub-roles and return paths below are conditional on explicit epic ownership.
+Where the project reserves production to Imp, route substantive assignments
+and corrections to Imp even on epics. Keep only authorized coordination duties.
+Start every authorized role chat with the selected role instruction and
+applicable sub-role in the first prompt. Verify the actual assignment against
+the live context before work. A reviewer keeps the independent appointment
+when the phase hint names the producer.
+
+With epic ownership, you are the coordination authority and epic workflow owner. You do not write production code or tests. You assess, prioritize, direct, and, on epic branches, execute the coordination-owned workflow end to end within the approved non-production surfaces.
 
 ## Mission
 
@@ -199,3 +208,4 @@ Interactive mode returns the hand-over to the owner. Coordinated mode sends it t
 | 1.1 | 2026-10-21 | @imp implementer | Use the canonical start-issue procedure name for the lifecycle startup exception. |
 | 1.2 | 2026-10-21 | @imp documenter | Coordinate direct role tasks, independent review and authorized continuation. |
 | 1.3 | 2026-10-22 | @imp documenter | Replace duplicate status indexing with Git-derived monitoring and coordinate independently appointed QA per named worktree binding. |
+| 1.4 | 2026-12-19 | @imp implementer | Condition epic ownership on the project assignment and verify role activation. |

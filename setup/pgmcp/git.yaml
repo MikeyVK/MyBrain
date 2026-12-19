@@ -1,0 +1,11 @@
+# pgmcp:v1 id=yaml_configuration pv=1.0.0 pf=PLMSEYmswjuR9tyD sf=WI5iXHBKVOU91bYE
+
+"branch_types":
+- "feature"
+- "bug"
+- "refactor"
+- "docs"
+- "hotfix"
+- "chore"
+- "epic"
+- "research"
