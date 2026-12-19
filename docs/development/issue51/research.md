@@ -2,9 +2,9 @@
 
 # Research — agent roles, activation and ownership
 
-**Status:** INTERIM — sequential orchestration and fresh Imp chats
+**Status:** INTERIM — fresh Imp handover and required PGMCP connection
 
-**Version:** 0.6
+**Version:** 0.7
 
 **Last Updated:** 2026-12-19
 
@@ -64,25 +64,26 @@ Checking an existing mandate, issue state, dependency, revision or original verd
 
 **Observed on 2026-12-19.** The desktop project inventory returned one local MyBrain project matching this checkout. The live `create_thread` interface accepts a project, local environment, initial prompt and optional title. It has no field for a custom agent type, skill or PGMCP sub-role. A separate local project chat can be requested with an explicit instruction to use `$pgmcp-imp`. A title alone cannot select the role. The separate subagent interface offers the custom `pgmcp-imp` type and a choice to omit parent history. Its delegated execution model does not establish a standalone owner conversation.
 
-The desktop tool requires an explicit user request for sidebar chat creation. Sending messages to existing chats also needs explicit user permission for the relevant directions. Co can act within such authority when available. A project rule or another agent's message cannot supply it. This research authorized inspection only. No chat was created, messaged or tested for automatic skill loading.
+The desktop tool requires an explicit user request for sidebar chat creation. Sending messages to existing chats also needs explicit user permission for the relevant directions. Co can act within such authority when available. A project rule or another agent's message cannot supply it. The initial inspection in version 0.6 covered the available interfaces. The owner subsequently authorized one fresh Imp chat for the trial below.
 
 **Where the sub-role comes from.** PGMCP returned `chore / research / researcher` for #51. The configured phase decides the operational sub-role. A prompt gives an expected value to check. For example, feature Design returns `designer` and chore Ready selects `implementer`. The workspace override adds a common coordination preamble and handover context to all 39 phases across seven workflows. Comparison with the PGMCP 4.0.0 defaults found no remaining differences in the 78 instruction and handover bodies after removing those additions and blank-line differences. The workspace introduced Co scheduling in issue #1. The defaults already provide sub-roles and handovers.
 
 **Proposed sequence for Co and the receiving Imp**
 
 1. Obtain the outgoing Imp's committed handover and verify that the role has stopped and released the worktree. Arrange each required review separately. On a blocking finding return to the producer. After the applicable GO, have the authorized branch holder perform the native transition, then release the worktree. Keep the reviewed revision distinct from the resulting start revision if workflow state changed.
-2. Resolve the local project with `list_projects`. Use `create_thread` with that project and `environment.type = local`. Avoid a new worktree or a fork of the old dialogue. Include the explicit skill name, original authority reference, expected binding and assignment. End Co's scheduling step at dispatch. Give the new role a read-only startup task first.
+2. Resolve the local project with `list_projects`. Use `create_thread` with that project and `environment.type = local`. Avoid a new worktree or a fork of the old dialogue. Always include `$pgmcp-imp` and the expected sub-role from the live workflow in the opening prompt. Supply the original authority reference, expected binding and assignment. End Co's scheduling step at dispatch. Give the new role a read-only startup task first.
 3. The receiving Imp reads the skill and required instructions, calls `get_work_context` first on the assigned connection, then verifies Git status, revision, issue and plan. It compares the actual phase, cycle and `sub_role_hint` with the assignment. A mismatch or missing original evidence stops the affected action. Imp cannot repair a mismatch by relabelling itself or forcing a transition.
 4. Use the actual returned chat identity to inspect the startup response. Co checks the assignment and release before authorizing work in the same chat. A bounded `wait_threads` and targeted `read_thread` can verify a response. Creation, delivery or inactivity alone proves neither readiness nor release. If delivery is uncertain, check the existing task before creating another.
 
 Example initial prompt for the read-only step, with private routing supplied only at runtime:
 
 ```text
-Use $pgmcp-imp in this local MyBrain project. Read the Imp skill and protocols.
-Expected assignment: <issue, branch, start revision, phase, cycle, sub-role>.
-Use <verified binding>. Read <original mandate, handover, reviewed sources>.
-Verify get_work_context and Git state. Report actual role and sub-role, scope,
-settled decisions and reasons, open risks, and the next authorized action.
+Use $pgmcp-imp in this local MyBrain project. Use sub-role <expected sub-role>.
+Read the Imp skill and protocols. Expect <issue, branch, revision, phase, cycle>.
+Call get_work_context on <verified binding> as the first operational action.
+Stop if unavailable or if issue, branch, phase, cycle or sub_role_hint differs.
+Verify the revision and git_status. Read <original mandate, handover, reviewed sources>.
+Report the actual role, sub-role, scope, decisions, reasons, risks and next authorized action.
 Flag missing or conflicting evidence. Stop before any write or transition.
 ```
 
@@ -90,7 +91,26 @@ Flag missing or conflicting evidence. Stop before any write or transition.
 
 **Remaining fit and limits.** The active configuration has no standalone `research` issue type. For a small coordination question within maintenance scope, a separate `chore` starting in Research is the closest existing fit. Its default plan also includes later phases. The initialization interface exposes justified custom phases. Acceptance of a shortened sequence for research alone has not been demonstrated. A technical or product question needs an appropriate admitted workflow. The epic default still returns `epic-researcher` under Co. The proposed MyBrain procedure must route the substantive question to its own issue and refer back to the reviewed answer. An epic prompt alone cannot change that assignment.
 
-**Verification still needed.** Under explicit authorization compare a plain new chat with an assigned Imp chat in the same verified project, one at a time. Check actual skill and instruction use, native context and recovery of a previously superseded choice. Include an intentionally wrong expected sub-role as a read-only negative case. Verify that the recipient stops and leaves Git and workflow state unchanged. This check is proposed, not executed.
+### Fresh Imp handover trial on 2026-12-19
+
+The owner wanted to judge what a new Researcher could recover without a substantive briefing from Co. The outgoing Imp released the assignment. Co used `list_projects` and `create_thread` to open a separate local project chat in the same worktree. The prompt named `$pgmcp-imp`, Researcher, the expected context and the original sources. The trial stayed within Research on #51. It involved no phase transition, project edit or new worktree.
+
+| Question | Observation |
+| --- | --- |
+| Could the recipient establish the assignment? | Imp read the skill and protocols. Once available, `get_work_context` returned #51, `chore/51-review-agent-roles`, parent `main`, Research and `sub_role_hint = researcher`. The revision matched `d4bbd6f0196528738014e7d1396f4dfbaf2aa086`. PGMCP `git_status` reported a clean worktree before and after reconstruction. |
+| What did the recipient recover? | Imp compared `get_issue(51)`, this document at version 0.6 and the original owner statements in the Imp and Co conversations via `read_thread`. Imp explained why concern about overloading the producer led the owner to restore Co's responsibility for arranging both reviews. Imp also recovered the epic research boundary and the requirement for explicit confirmation of a Decision. |
+| What difference did the conversations make? | The owner could continue directly with the new Researcher. The conversations clarified the burden of repeating discussions, why even small research exceptions could expand Co's role and the preference to revisit only real gaps. The recipient identified no specific lost decision. One handover with access to both conversations cannot establish completeness across phases or when a source is missing. |
+| Did startup follow the protocol? | PGMCP tools were absent from the initial tool inventory. Imp queried Git status directly before the connection became available. That departed from the required startup sequence. The later matching PGMCP result confirmed the state. The cause of the delay remains unknown. |
+
+**Owner decisions after the trial**
+
+- The owner's active participation as a developer in successive Imp conversations provides sufficient substantive continuity. Keep the existing evidence and handovers. No additional role is needed to maintain that continuity.
+- Co must explicitly include the Imp skill and the applicable sub-role in every new Imp chat's opening instruction. Co obtains the expected value from the active workflow. Imp independently checks it against `sub_role_hint` before proceeding. A discrepancy goes back to Co.
+- For work in an established MyBrain project, require a live PGMCP connection at startup. The owner accepts that project work will be blocked during an outage to prevent agents from following inconsistent procedures. Imp calls `get_work_context` first and stops affected work if the connection is unavailable or lost. A timed pause, cached tool list or direct Git inspection cannot establish the required context.
+
+**Configuration evidence and limits.** The inspected local Codex registration enabled PGMCP with a 75-second startup timeout and no explicit requirement for a connection. The [Codex MCP startup documentation](https://developers.openai.com/codex/mcp/) describes how optional servers can start on first use and how required servers establish readiness. The owner selected `required = true` and `startup_readiness = "connection"` for this project's enabled PGMCP registration, retaining the existing timeout. This choice supersedes the proposed wait and retry procedure. Startup enforcement and the agent's response to a later disconnect are separate responsibilities. Neither was exercised under the proposed settings. This record changes no configuration or role instructions.
+
+**Verification still due after authorization.** Compare an ordinary project chat and an explicitly assigned Imp chat in sequence. Check which instructions each loads, including whether the assigned chat calls `get_work_context` first. Test an incorrect expected sub-role and an unavailable connection separately. Verify that each stops before project changes and that work can resume after the correct connection and assignment are verified. Check independent constitutional reporting in its own context. The trial did not cover those cases or automatic profile selection.
 
 ### Earlier owner-confirmed Co preferences
 
@@ -190,7 +210,7 @@ The current MyBrain agreement introduced by #49 requires one worktree, one activ
 | Codex role metadata and host binding | Versioned codex-roles.yaml, locally deployed TOML and configured single-workspace PGMCP connection | Readback found the three generic role profiles and matching Co instruction text. Physical launch configuration and routing are local-only. The Co profile still describes a mutating Imp slot per worktree. No separate constitutional skill or custom role profile was present in the inspected project entrypoints. Its standing reviewer already exists under the owner's agreement. |
 | Chat transfer and live execution | Existing authorized Codex role contexts and tool state | Co previously inspected host affordances for reading, targeted retrieval, sending, activating and bounded waiting on other chats. Communication remains subject to consent and sequential scheduling. Availability, delivery and role activation are distinct; event recognition and permanent background listening were not established. |
 
-Co reported a previous temporary plain-session observation in which AGENTS.md appeared as a loaded instruction source, the eight PGMCP skills were discovered, and multi-agent mode required an explicit request. That report has a limited evidence scope. It establishes neither full activation of each custom role nor the effectiveness of the proposed communication procedure. This checkpoint inspected the current Co sources and role registration without launching a fresh role. The active native get_work_context confirmed issue #51, branch chore/51-review-agent-roles, Research, parent main; the initial Git status contained only the two new native issue-state artifacts.
+Co reported a previous temporary plain-session observation in which AGENTS.md appeared as a loaded instruction source, the eight PGMCP skills were discovered, and multi-agent mode required an explicit request. That report has a limited evidence scope. It establishes neither full activation of each custom role nor the effectiveness of the proposed communication procedure. The initial inspection of Co sources and role registration preceded the fresh Imp trial. The active native get_work_context confirmed issue #51, branch chore/51-review-agent-roles, Research, parent main; the initial Git status contained only the two new native issue-state artifacts.
 
 Co's advice was to assign generically reusable coordination responsibilities to PGMCP, project-specific authority and constitutional review to MyBrain, and actual chat selection, profile deployment, routing and availability checks to Codex. The owner's confirmed scope currently limits implementation consideration to MyBrain. Any upstream proposal would be a separate later owner choice.
 
@@ -216,19 +236,20 @@ This is the independent start finding, not a phase-exit verdict or final review 
 
 ## Questions
 
-- The separate Decision register is deferred. Its detailed procedure, including authorship and registration, is outside the present role review.
-- What is the smallest supported research-only issue sequence, and how should a suspended epic refer to its result under one active issue?
-- Which events, interruption/resumption method and exact checkpoints should the eventual working instructions specify? How should a missed handover be detected proportionally without routine polling or duplicate progress administration?
-- Which changes to MyBrain instructions, configuration and deployment are necessary to give effect to these boundaries while leaving generic PGMCP unchanged?
-- What evidence will verify actual activation and independent reporting in fresh contexts when implementation is authorized?
+- Which supported workflow can carry a small research question from Co, and how can a suspended issue or epic resume with the reviewed answer while only one issue is active?
+- Which events require immediate notification, when should affected work pause and resume, and how can a missed handover be detected at existing checkpoints?
+- Which MyBrain instructions, portable sources and local Codex settings need changes? How will MyBrain handle the generic epic permissions and provide the independent constitutional skill and profile while preserving generic PGMCP?
+- Who will implement and independently review changes to Co, which changes will the owner authorize, and what evidence will demonstrate correct activation and independent reporting?
+
+The separate Decision register remains deferred. The owner's role in substantive continuity, explicit sub-role assignment and mandatory connection are settled.
 
 ## Approved Strategy
 
-Retain existing issue creation, native workflow conditions and independent reviews. Co coordinates the issue across phases and activates the reviewers. Imp owns substantive work. Route research arising from Co to a small research issue handled by Imp as Researcher. Keep constitutional QA independent with its own MyBrain entrypoint. Prefer fresh Imp contexts at meaningful boundaries. Inspect existing mechanisms and raise only unresolved changes with the owner. These choices guide Research. Current instructions remain in force pending authorized implementation and review.
+Retain existing issue creation, native workflow conditions and independent reviews. Co coordinates the issue across phases and activates the reviewers. Imp owns substantive work. Route research arising from Co to a small research issue handled by Imp as Researcher. Keep constitutional QA independent with its own MyBrain entrypoint. Prefer fresh Imp contexts at meaningful boundaries. Inspect existing mechanisms and raise only unresolved changes with the owner. Require an explicit sub-role in each new Imp assignment and a live PGMCP connection at project startup. The owner maintains substantive continuity through direct participation with Imp. These choices guide Research. Current instructions remain in force pending authorized implementation and review.
 
 ## Expected Results
 
-The owner can distinguish the agreed model, superseded alternatives, actual host capabilities and remaining verification needs. No private routing information belongs in the durable record.
+The owner can distinguish the agreed model, superseded alternatives, actual host capabilities and remaining verification needs. No private routing information belongs in the durable record. A new Imp can explain a superseded choice and its rationale. A missing connection or mismatched assignment prevents issue work before any change.
 
 ## Risks
 
@@ -278,3 +299,4 @@ Register only Decisions meeting the owner's durable-value criterion, with future
 | 0.4 | 2026-12-19 | Codex (@imp researcher) | Record the owner's agreement that Imp handles required reviews and ordinary PGMCP phase transitions, with Co coordinating at issue level. |
 | 0.5 | 2026-12-19 | Codex (@imp researcher) | Consolidate the Co discussion, retain the established issue creation procedure and separate the requested constitutional skill from the proposed agent structure. |
 | 0.6 | 2026-12-19 | Codex (@imp researcher) | Record renewed Co orchestration, separate constitutional QA, fresh phase contexts and the small research issue boundary for Co. Compare the current Codex and PGMCP interfaces and propose a verifiable handover. |
+| 0.7 | 2026-12-19 | Codex (@imp researcher) | Record the fresh Imp trial, startup deviation, owner-led continuity, mandatory sub-role instruction and required live PGMCP connection. Separate outstanding research from verification. |
