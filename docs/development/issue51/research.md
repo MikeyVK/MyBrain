@@ -4,7 +4,7 @@
 
 **Status:** INTERIM — Co role discussion ongoing
 
-**Version:** 0.2
+**Version:** 0.3
 
 **Last Updated:** 2026-12-19
 
@@ -70,6 +70,14 @@ The owner mentioned Terra as a potentially fast and effective model for Co's mec
 
 For this checkpoint, the owner-directed substantive discussion moves to the existing Imp Researcher context after recording this clarification. The owner described the burden of maintaining multiple conversations. The expected benefit of the revised arrangement is a reduced coordination burden and a clear place to develop and challenge the substance. The owner should be able to discuss, for example, the independent continued use of “Hello World” with the researcher, while Co routes the authorized work and review. Actual effectiveness under the revised arrangement remains to be demonstrated.
 
+### Owner-confirmed direct activation of constitutional QA
+
+After the move to Imp as Researcher, the owner considered whether coordinating a constitutional assessment required another agent or whether the active Imp could directly activate constitutional QA. The owner accepted direct activation through the active Imp. Imp already has the substantive context and can give the standing independent reviewer access to the original dialogue under the authorized routing arrangement. Avoiding an intermediary is expected to reduce handover losses and cognitive load. This is a reason for the choice; the practical benefit remains to be demonstrated.
+
+The review stays sequential. The active Imp requests the relevant constitutional assessment with the original context and the exact matter to assess. The standing reviewer retains independent appointment, judgement and direct feedback to the owner and involved roles. Co retains mechanical process coordination, PGMCP lifecycle work and oversight that the required assessments occur. The exact split between Imp's timely request responsibility and Co's verification at workflow boundaries remains to be discussed. The owner has asked where Co still needs to intervene and who checks whether required reviews have taken place.
+
+This confirmed direction is part of the role discussion. The existing active instructions still govern the technical orchestration until a reviewed instruction change is authorized. No new reviewer, model or runtime mechanism was commissioned by this choice.
+
 ### Advice on communication and intervention
 
 Co proposed an event-driven handover at meaningful events rather than reporting every technical action, coupled with checks at existing handovers and phase boundaries. The examples distinguish information (a relevant result or blocker), consultation (a new approach, potential inconsistency or scope pressure) and decision-required events (a material scope, design or constitutional conflict or an irreversible consequence). The categories and exact event threshold are proposed procedural detail. The owner confirmed the event-and-fixed-moment principle and asked for direct role-to-role coordination so the owner can concentrate on the work.
@@ -120,7 +128,7 @@ This is the independent start finding, not a phase-exit verdict or final review 
 
 ## Questions
 
-- Given mechanical-only Co and substantive work in Imp, who develops the exact formulation and reasoning of a potential MyBrain Decision with the owner, and how should Co coordinate its independent constitutional assessment and explicit confirmation? The earlier preference that Co formulate the Decision needs reconciliation.
+- Given mechanical-only Co and substantive work in Imp, who develops the exact formulation and reasoning of a potential MyBrain Decision with the owner? The owner has confirmed that active Imp can request independent constitutional QA directly. Co's remaining role in the decision procedure, including checking required reviews and the recording of explicit confirmation, remains to be settled.
 - Which events, interruption/resumption method and exact checkpoints should the eventual working instructions specify? How should a missed handover be detected proportionally without routine polling or duplicate progress administration?
 - How should Decision eligibility, template, authoritative location and existing architecture decisions be reconciled in the current repository while preserving the owner-confirmed distinction?
 - Which specific instructions and portable/local consumers eventually need changes; who will independently review the exact results? How will a fresh selected Co context and a plain context demonstrate activation and restore scope without inherited informal assumptions?
@@ -128,7 +136,7 @@ This is the independent start finding, not a phase-exit verdict or final review 
 
 ## Approved Strategy
 
-The owner has confirmed a bounded Research checkpoint on the registered issue branch, with the current generic PGMCP implementation and MyBrain project instructions preserved during discussion. Durable project Decisions and procedural instructions need distinct authoritative homes; use the existing MyBrain-specific procedural facilities when later authorized. Generic PGMCP development is excluded at present. The owner has now fixed the desired substantive production boundary, including epics, and directs the substantive research dialogue to Imp as Researcher. The exact reconciliation with generic epic-phase authority, detailed activation/communication changes and final maintenance strategy remain undecided. This partial approval does not close Research.
+The owner has confirmed a bounded Research checkpoint on the registered issue branch, with the current generic PGMCP implementation and MyBrain project instructions preserved during discussion. Durable project Decisions and procedural instructions need distinct authoritative homes; use the existing MyBrain-specific procedural facilities when later authorized. Generic PGMCP development is excluded at present. The owner has now fixed the desired substantive production boundary, including epics, directs the substantive research dialogue to Imp as Researcher and confirms direct activation of the standing constitutional reviewer by the active Imp. The exact reconciliation with generic epic-phase authority, remaining review oversight, detailed activation/communication changes and final maintenance strategy remain undecided. This partial approval does not close Research.
 
 ## Expected Results
 
@@ -171,3 +179,4 @@ Register only Decisions meeting the owner's durable-value criterion, with future
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-19 | Codex (@imp researcher) | Record the owner-confirmed Co discussion, current instruction sources, constitutional start review and open questions for issue #51. |
 | 0.2 | 2026-12-19 | Codex (@imp researcher) | Retain the earlier discussion and record the owner's mechanical-only Co boundary, stable Imp sub-role responsibility including epic Research, and single-conversation constraint. |
+| 0.3 | 2026-12-19 | Codex (@imp researcher) | Record the owner's agreement that the active Imp can activate the standing independent constitutional reviewer directly, and keep the remaining coordination and review oversight questions open. |
