@@ -4,7 +4,7 @@
 
 **Status:** Research outcome under owner direction, UX design and planning deferred
 
-**Version:** 1.0
+**Version:** 1.1
 
 **Last Updated:** 2026-12-19
 
@@ -14,11 +14,11 @@ Record the development principles, the evidence behind them and the unresolved o
 
 ## Scope In
 
-Cross-device recognition, overview, detail, status and accessibility across MyBrain, including files, intake, retrieval, descriptions, generated context, processing and owner operations.
+Development principles, their research basis, independent human review and a handover of remaining UX questions. Cross-device and non-file cases below inform these documents only.
 
 ## Scope Out
 
-Screen design, product implementation, issue decomposition, changes to prior decisions and phase transition.
+All product choices about inventory and admission, mechanisms for meaning and replacement, and implementation of device access or disclosure are outside this outcome. So are screen design, UX planning, product changes, migration and revision of earlier decisions.
 
 ## Problem Statement
 
@@ -121,9 +121,22 @@ The separate reader identified two risks. A saved suggestion that informs a corr
 
 ## Approved Strategy
 
-The owner's approved direction for this research outcome is independent existence from birth, the smallest meaningful start and a separate standing constitutional review. Choosing independent existence now avoids reliance on an exit export but makes compatibility across readers a future proof obligation. Preserve existing source, policy, device and transfer commitments during this documentation change. There is no migration or change to live records here.
+### Decision and authority
 
-| Boundary | Alternatives still open and their cost |
+The owner selected independent existence from the first day (direction B), chose “Hello World” as the smallest starting experience and on 19 December 2026 directed that #47 close with a lasting constitution for development. The owner explicitly confirmed carrying the unresolved UX questions forward and creating a distinct continuing constitutional review role. The following limits apply to **this documentation outcome only**. They resolve what changes now and what remains in force. They give no design, implementation or data conversion mandate.
+
+| Shared boundary in this outcome | Governing decision | Consequences here and reason |
+| --- | --- | --- |
+| Relationship between the personal brain and its first product | Direction B. Keep independent use possible from the outset. Dependence on a final export from a running product is insufficient. | Adopt a human test of continued use after unexpected disappearance. This creates a future compatibility obligation. It makes no claim that an existing application passes. |
+| First step and scope of change | Start with the smallest meaningful “Hello World” experience. Preserve prior source, policy, transfer and device agreements. | Make the example a question for development. This postpones integration evidence. No simultaneous rollout, migration or retirement of existing work. No reclassification of an inventory or change in what a connector is permitted to read. |
+| Human and technical judgement | The owner requires independent constitutional review throughout development, with software quality, safety and security, and integrity handled separately. | Incorporate the review agreement into contributor guidance now. Co routes the human account and retains disagreement. The added review costs attention and exposes value conflicts before technical approval could obscure them. |
+| Cross-device work and existing commitments | Keep the prior scoped decisions intact. Carry the original UX design and planning forward as unfinished work. | Preserve D22–D24, D32–D34 and the issue 17 commitments above. Detailed consistency remains unproven until follow-up. No new UI, shared contract or changed device duty follows from closure. |
+
+## Deferred product boundaries
+
+The following alternatives are research leads for a later owner decision. **None is a pending choice for the constitutional documentation in #47.** No affected product behaviour can change on this authority. If future work crosses one of these boundaries, it must first obtain the applicable owner strategy and its own review.
+
+| Excluded boundary | Costs to consider when the owner reopens this work |
 | --- | --- |
 | Inventory and deliberate connection | Preserve a separate inventory until admission or agree on explicit automatic admission for a bounded scope. Silent registration of every discovered item would expand access. Delayed intake can lose transient metadata. |
 | Meaning and replacement | Read older meanings in place, compare versions in parallel or explicitly migrate. These trade continued compatibility work, duplicate processing and the risk of losing corrections respectively. |
@@ -168,3 +181,4 @@ Compare exact revisions and route incompatible changes through the owning issue 
 | 0.1 | 2026-12-17 | Codex (@imp researcher) | Record initial source-bound decisions, gaps and questions for owner dialogue. |
 | 0.2 | 2026-12-17 | Codex (@imp researcher) | Address intermediate QA findings and compare the screened baseline and pinned Windows and Web work. |
 | 1.0 | 2026-12-19 | Codex (@imp researcher) | Record owner direction, the constitutional review, implementation evidence and explicit handover of remaining UX work. |
+| 1.1 | 2026-12-19 | Codex (@imp researcher) | Clarify the owner-directed boundary of the constitutional outcome and separate future product alternatives after review. |
